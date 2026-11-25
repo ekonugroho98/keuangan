@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { fmtRp } from "@karaya/shared/format";
 import { useReconciliation, useReconciliationDetail } from "../../../hooks/useReconciliation";
 import { useHouseholdInfo } from "../../../hooks/useHouseholdInfo";
+import { useHousehold } from "../../../auth/HouseholdProvider";
 import { useIsMobile } from "../../../hooks/useIsMobile";
 
 const SOURCE_LABELS = {
@@ -48,7 +49,9 @@ const STATUS_BADGE = {
 
 const ReconciliationView = ({ accounts = [], categories = [], onAdjustAccountBalance, showToast }) => {
     const isMobile = useIsMobile();
-    const { household, isOwner, updateHousehold } = useHouseholdInfo();
+    const { household, updateHouseholdInfo } = useHouseholdInfo();
+    const { activeMember } = useHousehold();
+    const isOwner = activeMember?.role === "owner";
     const reconEnabled = !!household?.features?.reconciliation?.enabled;
 
     const [selectedAccountId, setSelectedAccountId] = useState(() => accounts[0]?.id || "");
@@ -101,7 +104,7 @@ const ReconciliationView = ({ accounts = [], categories = [], onAdjustAccountBal
         setBusyToggle(true);
         try {
             const nextVal = !reconEnabled;
-            await updateHousehold({
+            await updateHouseholdInfo({
                 features: {
                     reconciliation: { enabled: nextVal },
                 },

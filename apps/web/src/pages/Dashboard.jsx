@@ -1205,7 +1205,7 @@ const Dashboard = ({ session, onLogout, showToast }) => {
             {activeMenu === "rekonsiliasi" && (
               <ReconciliationView
                 accounts={accounts}
-                categories={categories}
+                categories={allCategoriesFromApi}
                 onAdjustAccountBalance={adjustBalance}
                 showToast={showToast}
               />

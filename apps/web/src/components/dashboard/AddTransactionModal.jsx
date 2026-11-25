@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from "react";
+import { useId, useRef, useState, useEffect } from "react";
 import Modal from "../ui/Modal";
 import {
   expenseCategories,
@@ -419,7 +419,7 @@ const TYPES = [
 ];
 
 /* Reusable field shell */
-const FieldLabel = ({ children, hint }) => (
+const FieldLabel = ({ children, hint, htmlFor }) => (
   <div
     style={{
       display: "flex",
@@ -429,6 +429,7 @@ const FieldLabel = ({ children, hint }) => (
     }}
   >
     <label
+      htmlFor={htmlFor}
       style={{
         fontSize: 11,
         fontWeight: 700,
@@ -477,6 +478,7 @@ const AddTransactionModal = ({
   beneficiaryEnabled = false,
 }) => {
   const { t } = useLanguage();
+  const categoryInputId = useId();
   // F-A (10-fitur-opsional-keluarga.md §3.5): hook di-gate oleh `enabled` supaya household yang
   // belum mengaktifkan fitur ini tidak pernah memicu GET /v1/beneficiaries (403 feature_disabled).
   const { beneficiaries, addBeneficiary } = useBeneficiaries(beneficiaryEnabled);
@@ -486,7 +488,7 @@ const AddTransactionModal = ({
 
   // Kategori pengeluaran household untuk scan struk: dari API kalau sudah dimuat (nama persis
   // seperti di DB, termasuk yang di-rename user), fallback ke default + custom sebelum itu.
-  const { allCategoriesFromApi } = useCategories();
+  const { allCategoriesFromApi, categoriesLoading, categoriesLoadFailed, refetchCategories } = useCategories();
   const apiExpenseNames = allCategoriesFromApi
     .filter((c) => !c.is_system && c.type !== "income")
     .map((c) => c.name);
@@ -675,44 +677,29 @@ const AddTransactionModal = ({
   const apiIncomeNames = allCategoriesFromApi
     .filter((c) => !c.is_system && c.type !== "expense")
     .map((c) => c.name);
-  const extraExpense = customCategories
-    .filter((c) => c.type !== "income")
-    .map((c) => c.name);
-  const extraIncome = customCategories
-    .filter((c) => c.type !== "expense")
-    .map((c) => c.name);
-  const baseExpense = apiExpenseNames.length
-    ? apiExpenseNames
-    : [...expenseCategories.filter((c) => c !== "Makanan"), ...extraExpense];
-  const baseIncome = apiIncomeNames.length
-    ? apiIncomeNames
-    : [...incomeCategories, ...extraIncome];
-  const allExpense =
-    editMode && txForm.type === "expense" && txForm.category && !baseExpense.includes(txForm.category)
-      ? [txForm.category, ...baseExpense]
-      : baseExpense;
-  const allIncome =
-    editMode && txForm.type === "income" && txForm.category && !baseIncome.includes(txForm.category)
-      ? [txForm.category, ...baseIncome]
-      : baseIncome;
+  const isTransfer = txForm.type === "transfer";
+  const availableCategories = txForm.type === "income" ? apiIncomeNames : apiExpenseNames;
+  const categoryOptions =
+    editMode && txForm.category && !availableCategories.includes(txForm.category)
+      ? [txForm.category, ...availableCategories]
+      : availableCategories;
+  const selectedCategory = categoryOptions.includes(txForm.category) ? txForm.category : "";
+  const firstCategory = availableCategories[0];
 
   // Pastikan txForm.category selalu merujuk ke kategori aktif di DB saat tambah baru
   useEffect(() => {
-    if (!open || editMode || txForm.type === "transfer") return;
-    const validList = txForm.type === "income" ? baseIncome : baseExpense;
-    if (validList.length > 0 && !validList.includes(txForm.category)) {
-      setTxForm((p) => ({ ...p, category: validList[0] }));
+    if (open && !editMode && !isTransfer && !selectedCategory && firstCategory) {
+      setTxForm((p) => ({ ...p, category: firstCategory }));
     }
-  }, [open, editMode, txForm.type, txForm.category, baseExpense, baseIncome, setTxForm]);
+  }, [open, editMode, isTransfer, selectedCategory, firstCategory, setTxForm]);
 
-  const isTransfer = txForm.type === "transfer";
   const activeType = TYPES.find((tt) => tt.v === txForm.type) || TYPES[0];
   const canSubmit = isTransfer
     ? txForm.amount &&
       txForm.account &&
       txForm.toAccount &&
       txForm.account !== txForm.toAccount
-    : !!(txForm.amount && txForm.account);
+    : !!(txForm.amount && txForm.account && selectedCategory);
 
   const handleSubmit = () => {
     if (editMode) {
@@ -1912,23 +1899,31 @@ const AddTransactionModal = ({
               </div>
 
               <div style={{ marginBottom: 16 }}>
-                <FieldLabel>{t("addTx.category") || "KATEGORI"}</FieldLabel>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                  {(txForm.type === "expense" ? allExpense : allIncome).map(
-                    (c) => (
-                      <Chip
-                        key={c}
-                        active={txForm.category === c}
-                        color={activeType.c}
-                        onClick={() =>
-                          setTxForm((p) => ({ ...p, category: c }))
-                        }
-                      >
-                        {tCat(c)}
-                      </Chip>
-                    ),
-                  )}
-                </div>
+                <FieldLabel htmlFor={categoryInputId}>{t("addTx.category") || "KATEGORI"}</FieldLabel>
+                <select
+                  id={categoryInputId}
+                  value={selectedCategory}
+                  disabled={!categoryOptions.length}
+                  aria-describedby={`${categoryInputId}-hint`}
+                  onChange={(e) => setTxForm((p) => ({ ...p, category: e.target.value }))}
+                  style={{
+                    width: "100%", minHeight: 44, padding: "10px 12px",
+                    borderRadius: 12, border: "1px solid var(--glass-border)",
+                    color: "var(--color-text)", font: "inherit",
+                  }}
+                >
+                  <option value="" disabled>
+                    {categoriesLoading ? "Memuat kategori…" : categoryOptions.length ? "Pilih kategori" : "Tidak ada pilihan"}
+                  </option>
+                  {categoryOptions.map((name) => (
+                    <option key={name} value={name}>{tCat(name)}</option>
+                  ))}
+                </select>
+                <p id={`${categoryInputId}-hint`} style={{ marginTop: 6, fontSize: 12, color: "var(--color-muted)" }}>
+                  {categoriesLoadFailed ? (
+                    <>Kategori gagal dimuat. <button type="button" onClick={refetchCategories}>Coba lagi</button></>
+                  ) : "Untuk menambah pilihan, buka menu Kategori."}
+                </p>
               </div>
 
               {beneficiaryEnabled && (

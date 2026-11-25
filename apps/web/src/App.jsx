@@ -12,9 +12,9 @@ import JoinHouseholdPage from "./pages/JoinHouseholdPage";
 
 /** Setelah session ada: tunggu /v1/me, lalu onboarding kalau belum punya household, baru Dashboard. */
 function AuthedApp({ session, onLogout, showToast }) {
-    const { isLoading, hasHousehold } = useHousehold();
+    const { isLoading, hasHousehold, activeHouseholdId } = useHousehold();
 
-    if (isLoading) {
+    if (isLoading || (hasHousehold && !activeHouseholdId)) {
         return (
             <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
                 <div style={{ color: "var(--color-muted)", fontSize: 13 }}>Memuat akun...</div>

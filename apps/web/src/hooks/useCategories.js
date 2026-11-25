@@ -57,6 +57,8 @@ export function useCategories() {
         customCategories,
         allCategoriesFromApi: allFromApi,
         categoriesLoading: query.isLoading,
+        categoriesLoadFailed: query.isLoadingError,
+        refetchCategories: query.refetch,
         addCategory,
         editCategory,
         deleteCategory,

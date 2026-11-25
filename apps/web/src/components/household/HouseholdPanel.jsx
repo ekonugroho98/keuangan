@@ -419,8 +419,6 @@ const BENEFICIARY_KINDS = [
 /**
  * Tab "Fitur opsional" (10-fitur-opsional-keluarga.md §2.3): toggle per-fitur, PARTIAL merge
  * (setiap onPatch hanya mengirim satu fitur, backend menjaga yang lain tidak ikut berubah).
- * `reconciliation` (F-C) SENGAJA tidak ditampilkan — belum ada implementasinya sama sekali
- * (backend-nya pun belum dibangun, lihat PROGRESS.md), jadi toggle untuk itu hanya akan membingungkan.
  * Teks di tab ini (dan BelanjaView/PantryView) sengaja hardcode Bahasa Indonesia, BUKAN lewat t() —
  * mengikuti pola HouseholdPanel/ApiKeysPanel yang sudah ada (i18n 6 bahasa untuk UI household/fitur
  * baru dicatat sebagai utang teknis di PROGRESS.md, bukan konvensi baru yang disengaja di sini).

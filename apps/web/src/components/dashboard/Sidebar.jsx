@@ -278,7 +278,10 @@ const Sidebar = ({
 
     const sidebarItems = allSidebarItems.map(g => ({
         ...g,
-        items: g.items.filter(item => item.id === "dasbor" || !hiddenMenus.includes(item.id)),
+        items: g.items.filter(item => {
+            if (item.id === "rekonsiliasi" && !features?.reconciliation?.enabled) return false;
+            return item.id === "dasbor" || !hiddenMenus.includes(item.id);
+        }),
     })).filter(g => g.items.length > 0);
 
     const currentLang = languages.find(l => l.code === lang);
