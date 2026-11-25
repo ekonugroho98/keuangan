@@ -940,13 +940,14 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                         >
                             Masuk Akun
                         </button>
-                        <a
-                            href="https://kelola.keluargaberkembang.com"
+                        <button
+                            type="button"
+                            onClick={() => setShowSignup(true)}
                             className="kb-btn-primary"
                             style={{ padding: "10px 18px", minHeight: 44, fontSize: 14 }}
                         >
-                            Buka Aplikasi Web
-                        </a>
+                            Daftar gratis
+                        </button>
                     </div>
 
                     <button
@@ -983,13 +984,14 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                             >
                                 Masuk Akun
                             </button>
-                            <a
-                                href="https://kelola.keluargaberkembang.com"
+                            <button
+                                type="button"
+                                onClick={() => { setMobileMenuOpen(false); setShowSignup(true); }}
                                 className="kb-btn-primary"
                                 style={{ width: "100%", fontSize: 14 }}
                             >
-                                Buka Web App
-                            </a>
+                                Daftar gratis
+                            </button>
                         </div>
                     </div>
                 )}
@@ -1085,12 +1087,13 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
 
                                 {/* Primary & Secondary CTAs */}
                                 <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
-                                    <a
-                                        href="https://kelola.keluargaberkembang.com"
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowSignup(true)}
                                         className="kb-btn-primary"
                                     >
-                                        Buka Aplikasi Web (kelola.keluargaberkembang.com)
-                                    </a>
+                                        Daftar gratis
+                                    </button>
                                     <a
                                         href="#paket"
                                         className="kb-btn-secondary"
@@ -1109,10 +1112,10 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                     color: "#4A584D",
                                     fontWeight: 600,
                                 }}>
-                                    <span>Ingin langsung membuat akun di halaman ini?</span>
+                                    <span>Sudah punya akun?</span>
                                     <button
                                         type="button"
-                                        onClick={() => setShowSignup(true)}
+                                        onClick={() => setShowLogin(true)}
                                         style={{
                                             background: "none",
                                             border: "none",
@@ -1122,10 +1125,10 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                             textDecoration: "underline",
                                             cursor: "pointer",
                                             padding: "6px 0",
-                                            minHeight: 36,
+                                            minHeight: 44,
                                         }}
                                     >
-                                        Daftar Akun Keluarga Baru
+                                        Masuk Akun
                                     </button>
                                 </div>
                             </div>
