@@ -189,7 +189,7 @@ const CATALOG_PRODUCTS = [
         priceDisplay: "Mulai Rp 9.000",
         priceNumeric: 9000,
         billingNote: "Pilihan: Sachet 7 Hari Rp 9.000 (Normal Rp 15.000) atau Hemat 30 Hari Rp 19.000 (Normal Rp 39.000)",
-        deliveryMethod: "Kode kuota & koneksi asisten AI aktif otomatis dalam waktu kurang dari 3 menit setelah pembayaran QRIS / Virtual Account melalui sistem @KelolaKeluargaBot.",
+        deliveryMethod: "Diaktifkan lewat admin / @KelolaKeluargaBot setelah pesanan tercatat (payment gateway dinonaktifkan sementara).",
         subOptions: [
             { id: "ast-sachet", label: "Paket Sachet Coba Dulu (Aktif 7 Hari · Web, Telegram & Foto Struk)", originalPriceDisplay: "Rp 15.000", discountBadge: "Hemat 40%", priceDisplay: "Rp 9.000", priceNumeric: 9000 },
             { id: "ast-hemat", label: "Paket Hemat Bulanan (Aktif 30 Hari · Web, Telegram & Foto Struk)", originalPriceDisplay: "Rp 39.000", discountBadge: "Hemat 51%", priceDisplay: "Rp 19.000", priceNumeric: 19000 },
@@ -213,7 +213,7 @@ const CATALOG_PRODUCTS = [
         priceDisplay: "Rp 29.000 / 30 hari",
         priceNumeric: 29000,
         billingNote: "~Rp 900/hari untuk berdua suami-istri (Harga Normal Rp 59.000/bulan)",
-        deliveryMethod: "Jalur koneksi asisten Grup WhatsApp & Telegram keluarga aktif otomatis dalam waktu kurang dari 3 menit setelah pembayaran QRIS / Virtual Account melalui sistem @KelolaKeluargaBot.",
+        deliveryMethod: "Jalur koneksi asisten Grup WhatsApp & Telegram keluarga diaktifkan lewat admin / @KelolaKeluargaBot (payment gateway dinonaktifkan sementara).",
         subOptions: [
             { id: "ast-keluarga", label: "Paket Lengkap Keluarga (Aktif 30 Hari · Masuk Grup WhatsApp Suami-Istri + Telegram + Foto Struk)", originalPriceDisplay: "Rp 59.000", discountBadge: "Hemat 50%", priceDisplay: "Rp 29.000", priceNumeric: 29000 },
         ],
@@ -221,7 +221,7 @@ const CATALOG_PRODUCTS = [
             "Bisa dimasukkan ke 1 Grup WhatsApp berdua pasangan (suami-istri) + akses penuh di Telegram & Web.",
             "Suami atau istri cukup kirim foto struk belanja atau ketik 1 baris di Grup WA, langsung tercatat rapi.",
             "Sudah termasuk kuota pembacaan foto struk dan tanya-jawab asisten keuangan 24 jam tanpa perlu daftar API Key sendiri.",
-            "Jalur koneksi khusus yang aman dan privat untuk grup keluarga Anda (aktif otomatis dalam < 3 menit setelah pembayaran QRIS).",
+            "Jalur koneksi khusus yang aman dan privat untuk grup keluarga Anda (aktif lewat konfirmasi admin / @KelolaKeluargaBot).",
         ],
         ctaLabel: "Pilih Paket Lengkap Keluarga (Rp 29.000)",
         featured: true,
@@ -235,7 +235,7 @@ const CATALOG_PRODUCTS = [
         priceDisplay: "Rp 99.000",
         priceNumeric: 99000,
         billingNote: "Sekali Bayar · Hak Milik Selamanya",
-        deliveryMethod: "Tautan unduhan Ebook (PDF & HTML interaktif) beserta paket Source Code dikirim otomatis ke Email & Telegram dalam < 1 menit setelah pembayaran QRIS / Virtual Account terverifikasi.",
+        deliveryMethod: "Tautan unduhan Ebook & paket Source Code dikirim via Email & Telegram setelah dikonfirmasi admin (payment gateway dinonaktifkan sementara).",
         features: [
             "Ebook panduan bahasa Indonesia santai dengan 37 tangkapan layar nyata (tinggal ikuti urutan tombol, tanpa perlu latar belakang coding).",
             "Full Source Code Web App, file APK Android, dan modul penghubung Asisten AI Telegram & Grup WhatsApp.",
@@ -294,8 +294,8 @@ const FAQ_ITEMS = [
         a: "Aman karena dirancang khusus untuk pemakaian internal 1 Grup WhatsApp keluarga berdua pasangan (suami, istri, dan asisten pribadi), bukan untuk pengiriman pesan massal (blast/spam) ke nomor asing. Pola percakapan terjadi secara alami layaknya obrolan rumah tangga sehari-hari.",
     },
     {
-        q: "Bagaimana metode pembayaran, kecepatan aktivasi layanan digital, dan garansi pengembalian dana (Refund)?",
-        a: "Seluruh pembayaran diproses dalam mata uang Rupiah (Rp) melalui QRIS (mendukung semua bank dan e-wallet) serta Virtual Account Bank Nasional. Kuota dan layanan Asisten AI Keluarga aktif otomatis dalam waktu kurang dari 3 menit setelah pembayaran terverifikasi. Kami memberikan garansi 100% uang kembali apabila layanan gagal aktif sesuai Kebijakan Pengembalian Dana (/refund).",
+        q: "Bagaimana cara aktivasi paket Asisten AI saat ini?",
+        a: "Aplikasi web Keluarga Berkembang bisa langsung dipakai Gratis Rp 0 selamanya di kelola.keluargaberkembang.com. Untuk paket Asisten AI & bot WhatsApp/Telegram, payment gateway otomatis sedang dinonaktifkan sementara — Anda cukup buat pesanan di halaman ini lalu lanjutkan konfirmasi ke @KelolaKeluargaBot atau tunggu aktivasi manual dari admin.",
     },
 ];
 
@@ -329,7 +329,7 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
         buyerName: "",
         buyerEmail: "",
         buyerContact: "",
-        paymentMethod: "QRIS",
+        paymentMethod: "Aktivasi Admin",
     });
     const [orderErrors, setOrderErrors] = useState({});
     const [orderSubmitting, setOrderSubmitting] = useState(false);
@@ -358,48 +358,48 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                     buyerName: ord.buyer_name || prev?.buyerName || "",
                     buyerEmail: ord.buyer_email || prev?.buyerEmail || "",
                     buyerContact: ord.buyer_contact || prev?.buyerContact || "",
-                    paymentMethod: ord.payment_method || prev?.paymentMethod || "QRIS",
+                    paymentMethod: ord.payment_method || prev?.paymentMethod || "Aktivasi Admin",
                     paymentUrl: ord.payment_url || prev?.paymentUrl || "",
-                    duitkuReference: ord.duitku_reference || prev?.duitkuReference || "",
+                    gatewayReference: ord.duitku_reference || prev?.gatewayReference || "",
                     status: data.paid || ord.status === "paid" ? "paid" : ord.status || "pending",
                     oneClickWebUrl: data.one_click_web_url || ord.one_click_web_url || prev?.oneClickWebUrl || "",
                     walletPortalUrl: data.wallet_portal_url || ord.wallet_portal_url || prev?.walletPortalUrl || "",
-                    deliveryMethod: prev?.deliveryMethod || "Otomatis aktif di Web Keuangan & Telegram @KelolaKeluargaBot",
+                    deliveryMethod: prev?.deliveryMethod || "Aktif di Web Keuangan & Telegram @KelolaKeluargaBot",
                     createdAt: prev?.createdAt || ord.created_at || "",
                 }));
                 if (data.paid || ord.status === "paid") {
-                    if (showToast) showToast("Pembayaran terverifikasi! Paket AI siap diaktifkan.", "success");
+                    if (showToast) showToast("Aktivasi terverifikasi! Paket AI siap digunakan.", "success");
                 } else if (showToast) {
-                    showToast("Pembayaran belum terdeteksi lunas. Silakan selesaikan pembayaran terlebih dahulu.", "info");
+                    showToast("Pesanan masih menunggu aktivasi admin atau konfirmasi via @KelolaKeluargaBot.", "info");
                 }
             }
         } catch {
-            if (showToast) showToast("Gagal memeriksa status pembayaran, silakan coba lagi.", "error");
+            if (showToast) showToast("Gagal memeriksa status aktivasi, silakan coba lagi.", "error");
         } finally {
             setOrderChecking(false);
         }
     };
 
-    // Check URL query params (?auth=login, ?auth=signup, or ?duitku_order=INV-KB-...)
+    // Check URL query params (?auth=login, ?auth=signup, or ?order=INV-KB-...)
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
         const authParam = params.get("auth");
         if (authParam === "login") setShowLogin(true);
         if (authParam === "signup") setShowSignup(true);
-        const duitkuOrder = params.get("duitku_order") || params.get("merchantOrderId");
-        if (duitkuOrder) {
+        const orderParam = params.get("order") || params.get("duitku_order") || params.get("merchantOrderId");
+        if (orderParam) {
             setSelectedProduct(CATALOG_PRODUCTS[1] || CATALOG_PRODUCTS[0]);
             setOrderInvoice({
-                invoiceId: duitkuOrder,
+                invoiceId: orderParam,
                 itemName: "Paket Keluarga Berkembang",
                 priceDisplay: "-",
                 buyerName: "-",
                 buyerEmail: "-",
-                paymentMethod: "Duitku",
-                deliveryMethod: "Otomatis aktif di Web Keuangan & Telegram @KelolaKeluargaBot",
+                paymentMethod: "Aktivasi Admin",
+                deliveryMethod: "Aktif di Web Keuangan & Telegram @KelolaKeluargaBot",
                 createdAt: new Date().toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }),
             });
-            checkOrderPaymentStatus(duitkuOrder);
+            checkOrderPaymentStatus(orderParam);
         }
     }, []);
 
@@ -483,7 +483,7 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
             : selectedProduct.name;
 
         let paymentUrl = "";
-        let duitkuReference = "";
+        let gatewayReference = "";
         try {
             const resp = await fetch("https://api.keluargaberkembang.com/v1/orders", {
                 method: "POST",
@@ -501,7 +501,7 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
             if (resp.ok && data?.order?.invoice_id) {
                 invoiceId = data.order.invoice_id;
                 paymentUrl = data.order.payment_url || "";
-                duitkuReference = data.order.duitku_reference || "";
+                gatewayReference = data.order.duitku_reference || "";
             }
         } catch {
             // Fallback to deterministic INV-KB-<TAG>-YYYYMM-XXXX so @KelolaKeluargaBot can still parse & fulfill it
@@ -519,17 +519,13 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
             buyerContact: orderForm.buyerContact.trim(),
             paymentMethod: orderForm.paymentMethod,
             paymentUrl,
-            duitkuReference,
+            gatewayReference,
             status: "pending",
             deliveryMethod: selectedProduct.deliveryMethod,
             createdAt: new Date().toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }),
         });
         if (showToast) {
-            showToast(`Ringkasan pesanan ${invoiceId} berhasil dibuat`, "success");
-        }
-        if (paymentUrl) {
-            // Langsung buka link checkout Sandbox Duitku di tab baru
-            window.open(paymentUrl, "_blank");
+            showToast(`Permintaan pesanan ${invoiceId} dicatat untuk aktivasi admin`, "success");
         }
     };
 
@@ -1699,7 +1695,7 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                 padding: "10px 18px",
                                 borderRadius: 14,
                             }}>
-                                ✎ Pembayaran instan via QRIS & Virtual Account Bank Nasional
+                                ✎ Web Gratis Rp 0 · Paket Asisten AI diaktifkan lewat admin / Telegram
                             </div>
                         </div>
 
@@ -1964,7 +1960,7 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                             </div>
                         )}
 
-                        {/* Payment & Automated Delivery Explanation (Duitku KYC Requirement) */}
+                        {/* Automated Activation & Delivery Explanation */}
                         <div style={{
                             background: "#FFFDF9",
                             border: "1px solid #D5CCB8",
@@ -1981,18 +1977,18 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                             }}>
                                 <div>
                                     <h3 style={{ fontSize: 20, marginBottom: 4 }}>
-                                        Alur Pembayaran & Pengiriman Layanan Digital Otomatis
+                                        Alur Aktivasi & Akses Layanan Keluarga Berkembang
                                     </h3>
                                     <p style={{ fontSize: 14, color: "#4A584D", margin: 0 }}>
-                                        Transaksi diproses secara aman dalam mata uang Rupiah (IDR) dengan aktivasi kuota dan asisten keluarga otomatis 24 jam.
+                                        Aplikasi Web Gratis Rp 0 langsung aktif saat daftar. Untuk paket Asisten AI &amp; bot keluarga, aktivasi sementara diproses lewat admin / @KelolaKeluargaBot.
                                     </p>
                                 </div>
                                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                                     <span className="kb-mono" style={{ padding: "6px 12px", borderRadius: 8, background: "#E6EFE8", color: "#2E3D30", fontSize: 12, fontWeight: 700 }}>
-                                        QRIS NASIONAL
+                                        WEB GRATIS Rp 0
                                     </span>
                                     <span className="kb-mono" style={{ padding: "6px 12px", borderRadius: 8, background: "#F7F3EB", border: "1px solid #D5CCB8", color: "#1F2922", fontSize: 12, fontWeight: 700 }}>
-                                        VIRTUAL ACCOUNT BANK
+                                        AKTIVASI ADMIN
                                     </span>
                                 </div>
                             </div>
@@ -2006,18 +2002,18 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                     },
                                     {
                                         step: "TAHAP 02",
-                                        title: "Bayar via QRIS / Virtual Account",
-                                        desc: "Selesaikan pembayaran sesuai nominal Rupiah (Rp) melalui QRIS (semua bank & dompet digital) atau Virtual Account Bank Nasional.",
+                                        title: "Konfirmasi ke @KelolaKeluargaBot",
+                                        desc: "Pesanan dicatat ke antrean sistem (payment gateway dinonaktifkan sementara) dan diteruskan ke admin / @KelolaKeluargaBot.",
                                     },
                                     {
                                         step: "TAHAP 03",
-                                        title: "Verifikasi & Aktivasi Instan",
-                                        desc: "Sistem mendeteksi pembayaran otomatis. Kode kuota AI dan jalur koneksi Asisten AI Keluarga aktif dalam waktu kurang dari 3 menit.",
+                                        title: "Aktivasi oleh Admin",
+                                        desc: "Setelah disetujui admin, kode kuota AI dan jalur koneksi Asisten AI Keluarga langsung aktif di Web & Telegram.",
                                     },
                                     {
                                         step: "TAHAP 04",
-                                        title: "Jaminan 100% Uang Kembali",
-                                        desc: "Apabila terjadi kendala pengiriman sistem atau kegagalan aktivasi layanan asisten yang tidak terselesaikan dalam 1x24 jam, dana dikembalikan 100%.",
+                                        title: "Siap Dipakai Berdua Pasangan",
+                                        desc: "Suami & istri langsung bisa kirim foto struk atau catat transaksi dari Web, Telegram, atau Grup WhatsApp.",
                                     },
                                 ].map((item) => (
                                     <div
@@ -2454,7 +2450,7 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                             </ul>
                         </div>
 
-                        {/* Col 3: Dokumen Legal (Wajib KYC Duitku) */}
+                        {/* Col 3: Dokumen Legal */}
                         <div>
                             <div style={{ fontFamily: "'Fredoka', sans-serif", fontSize: 16, fontWeight: 600, marginBottom: 12 }}>
                                 Dokumen Legal & Kebijakan
@@ -2495,7 +2491,7 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                             </ul>
                         </div>
 
-                        {/* Col 4: Kontak & Layanan Pelanggan Resmi (Duitku KYC) */}
+                        {/* Col 4: Kontak & Layanan Pelanggan Resmi */}
                         <div>
                             <div style={{ fontFamily: "'Fredoka', sans-serif", fontSize: 16, fontWeight: 600, marginBottom: 12 }}>
                                 Layanan Pelanggan & Alamat Usaha
@@ -2858,48 +2854,20 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                     )}
                                 </div>
 
-                                {/* Payment Method */}
-                                <div style={{ marginBottom: 18 }}>
-                                    <label htmlFor="order-payment" style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#4A584D", textTransform: "uppercase", marginBottom: 6 }}>
-                                        Metode Pembayaran Resmi (IDR)
-                                    </label>
-                                    <select
-                                        id="order-payment"
-                                        value={orderForm.paymentMethod}
-                                        onChange={(e) => setOrderForm((p) => ({ ...p, paymentMethod: e.target.value }))}
-                                        style={{
-                                            width: "100%",
-                                            padding: "12px 14px",
-                                            minHeight: 46,
-                                            borderRadius: 10,
-                                            border: "1px solid #D5CCB8",
-                                            background: "#F7F3EB",
-                                            color: "#1F2922",
-                                            fontSize: 14,
-                                            fontWeight: 600,
-                                        }}
-                                    >
-                                        <option value="QRIS">QRIS Instan (Semua Bank & Dompet Digital)</option>
-                                        <option value="VA_BCA">Virtual Account BCA</option>
-                                        <option value="VA_MANDIRI">Virtual Account Bank Mandiri</option>
-                                        <option value="VA_BRI">Virtual Account BRI</option>
-                                        <option value="VA_BNI">Virtual Account BNI</option>
-                                    </select>
-                                </div>
-
+                                {/* Jalur Aktivasi (Payment Gateway Dinonaktifkan Sementara) */}
                                 <div style={{
                                     background: "#F7F3EB",
                                     border: "1px solid #E5DEC9",
                                     borderRadius: 12,
-                                    padding: "10px 14px",
+                                    padding: "12px 14px",
                                     fontSize: 12,
                                     color: "#4A584D",
                                     marginBottom: 18,
                                 }}>
                                     <div style={{ fontWeight: 700, color: "#1F2922", marginBottom: 4 }}>
-                                        🔒 Pembayaran Aman via Payment Gateway Duitku (Sandbox Active)
+                                        Aktivasi lewat Admin / @KelolaKeluargaBot
                                     </div>
-                                    Dengan melanjutkan pemesanan, Anda akan dialihkan ke halaman instruksi pembayaran Duitku dan menyetujui{" "}
+                                    Payment gateway otomatis sedang dinonaktifkan sementara. Permintaan paket Anda akan dicatat untuk aktivasi admin atau uji coba gratis dengan menyetujui{" "}
                                     <a href="/tos" onClick={(e) => { closeOrderModal(); handleLegalLink(e, "/tos"); }} style={{ color: "#3F5142", fontWeight: 700 }}>Syarat Layanan</a>{" "}
                                     dan{" "}
                                     <a href="/refund" onClick={(e) => { closeOrderModal(); handleLegalLink(e, "/refund"); }} style={{ color: "#3F5142", fontWeight: 700 }}>Kebijakan Pengembalian Dana</a>.
@@ -2911,7 +2879,7 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                     className="kb-btn-primary"
                                     style={{ width: "100%", fontSize: 15 }}
                                 >
-                                    {orderSubmitting ? "Menghubungkan ke Duitku..." : "Lanjut ke Pembayaran Duitku →"}
+                                    {orderSubmitting ? "Mencatat Permintaan..." : "Kirim Permintaan Aktivasi →"}
                                 </button>
                             </form>
                         ) : (
@@ -2950,11 +2918,11 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                         <strong style={{ textAlign: "right" }}>{orderInvoice.itemName}</strong>
                                     </div>
                                     <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                                        <span style={{ color: "#4A584D" }}>Total Tagihan:</span>
+                                        <span style={{ color: "#4A584D" }}>Nominal Paket:</span>
                                         <strong className="kb-mono" style={{ color: "#9E472D", fontSize: 16 }}>{orderInvoice.priceDisplay}</strong>
                                     </div>
                                     <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                                        <span style={{ color: "#4A584D" }}>Metode Bayar:</span>
+                                        <span style={{ color: "#4A584D" }}>Jalur Aktivasi:</span>
                                         <strong>{orderInvoice.paymentMethod}</strong>
                                     </div>
                                     <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
@@ -2972,7 +2940,7 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                     color: "#7A4710",
                                     marginBottom: 18,
                                 }}>
-                                    <strong>Pengiriman Otomatis:</strong> {orderInvoice.deliveryMethod}
+                                    <strong>Info Aktivasi:</strong> {orderInvoice.deliveryMethod}
                                 </div>
 
                                 <div style={{ display: "grid", gap: 10 }}>
@@ -2987,18 +2955,7 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                                 borderColor: "#1E5631",
                                             }}
                                         >
-                                            🎉 Pembayaran Lunas! Klik untuk Aktifkan Kuota AI Sekarang
-                                        </a>
-                                    )}
-                                    {orderInvoice.paymentUrl && !orderInvoice.oneClickWebUrl && (
-                                        <a
-                                            href={orderInvoice.paymentUrl}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="kb-btn-primary"
-                                            style={{ width: "100%", textAlign: "center" }}
-                                        >
-                                            💳 Bayar Sekarang via Duitku (QRIS / Virtual Account)
+                                            🎉 Paket Aktif! Klik untuk Aktifkan Kuota AI Sekarang
                                         </a>
                                     )}
                                     {!orderInvoice.oneClickWebUrl && (
@@ -3010,15 +2967,15 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                             style={{ width: "100%", textAlign: "center", cursor: "pointer" }}
                                         >
                                             {orderChecking
-                                                ? "Memeriksa Status Pembayaran..."
-                                                : "🔄 Sudah Bayar? Cek Status & Aktifkan Otomatis"}
+                                                ? "Memeriksa Status Aktivasi..."
+                                                : "🔄 Cek Status Aktivasi Admin"}
                                         </button>
                                     )}
                                     <a
                                         href={`https://t.me/KelolaKeluargaBot?start=${encodeURIComponent(orderInvoice.invoiceId)}`}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className={orderInvoice.paymentUrl ? "kb-btn-secondary" : "kb-btn-primary"}
+                                        className="kb-btn-primary"
                                         style={{ width: "100%", textAlign: "center" }}
                                     >
                                         Lanjutkan / Konfirmasi via @KelolaKeluargaBot
