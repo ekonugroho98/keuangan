@@ -1,7 +1,8 @@
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { fmtRp } from "../../../utils/formatters";
 import { categoryIcons, categoryColors } from "../../../constants/categories";
 import { useLanguage } from "../../../i18n/LanguageContext";
+import "./KategoriView.css";
 
 const EMOJI_GROUPS = [
     { label: "Umum",         emojis: ["📦","💰","💳","🪙","🤑","💼","📊","📈","🔄","💸","🧾","🏧"] },
@@ -44,6 +45,30 @@ const KategoriView = ({ transactions = [], customCategories, allCategoriesFromAp
     const [filterType,    setFilterType]    = useState("all");  // all | expense | income
     const [search,        setSearch]        = useState("");
     const [hoveredId,     setHoveredId]     = useState(null);
+    const [isSaving, setIsSaving] = useState(false);
+    const [saveError, setSaveError] = useState("");
+    const dialogRef = useRef(null);
+
+    useEffect(() => {
+        if (!showModal) return;
+        const dialog = dialogRef.current;
+        const viewport = window.visualViewport;
+        const fitViewport = () => {
+            dialog.style.setProperty("--category-viewport-height", `${viewport.height}px`);
+            dialog.style.setProperty("--category-viewport-top", `${viewport.offsetTop}px`);
+        };
+        if (viewport) {
+            fitViewport();
+            viewport.addEventListener("resize", fitViewport);
+            viewport.addEventListener("scroll", fitViewport);
+        }
+        dialog.showModal();
+        return () => {
+            viewport?.removeEventListener("resize", fitViewport);
+            viewport?.removeEventListener("scroll", fitViewport);
+            dialog.close();
+        };
+    }, [showModal]);
 
     /* ── Hitung expenseTotals & incomeTotals BULAN INI saja ── */
     const now = new Date();
@@ -130,12 +155,46 @@ const KategoriView = ({ transactions = [], customCategories, allCategoriesFromAp
     }, [filterType, search, allCats, expenseCats, incomeCats, expenseTotals, incomeTotals]);
 
     /* ── modal handlers ── */
-    const openAdd  = () => { setEditTarget(null); setForm({ name: "", icon: "📦", type: "expense", color: "#839B7A" }); setShowModal(true); };
-    const openEdit = (cat) => { setEditTarget(cat); setForm({ name: cat.name, icon: cat.icon, type: cat.type, color: cat.color }); setShowModal(true); };
-    const handleSubmit = () => {
-        if (!form.name.trim()) return;
-        editTarget ? onEditCategory(editTarget.id, form) : onAddCategory(form);
+    const openAdd = (event) => {
+        event.currentTarget.focus({ preventScroll: true });
+        setSaveError("");
+        setEditTarget(null);
+        setForm({ name: "", icon: "📦", type: "expense", color: "#839B7A" });
+        setShowModal(true);
+    };
+    const openEdit = (event, cat) => {
+        event.currentTarget.focus({ preventScroll: true });
+        setSaveError("");
+        setEditTarget(cat);
+        setForm({ name: cat.name, icon: cat.icon, type: cat.type, color: cat.color });
+        setShowModal(true);
+    };
+    const dismissForm = () => {
+        dialogRef.current.close();
         setShowModal(false);
+    };
+    const closeForm = () => {
+        if (!isSaving) dismissForm();
+    };
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+        if (isSaving || !form.name.trim()) return;
+        setIsSaving(true);
+        setSaveError("");
+        try {
+            if (editTarget) {
+                await onEditCategory(editTarget.id, form);
+            } else {
+                await onAddCategory(form);
+                setSearch("");
+                setFilterType("all");
+            }
+            dismissForm();
+        } catch (error) {
+            setSaveError(error.message);
+        } finally {
+            setIsSaving(false);
+        }
     };
 
     const TYPE_TABS = [
@@ -166,71 +225,79 @@ const KategoriView = ({ transactions = [], customCategories, allCategoriesFromAp
 
             {/* ── Add/Edit Modal ── */}
             {showModal && (
-                <div onClick={() => setShowModal(false)} style={{ position: "fixed", inset: 0, zIndex: 100, background: "rgba(0,0,0,.7)", backdropFilter: "blur(8px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
-                    <div onClick={e => e.stopPropagation()} style={{ background: "var(--bg-deep)", border: "1px solid var(--color-border-soft)", borderRadius: 20, padding: 28, width: "100%", maxWidth: 420 }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 22 }}>
-                            <h3 style={{ color: "var(--color-text)", fontWeight: 700, fontSize: 17, margin: 0 }}>
+                <dialog ref={dialogRef} className="category-dialog" aria-labelledby="category-dialog-title"
+                    onCancel={(event) => { event.preventDefault(); closeForm(); }}
+                    onClick={(event) => { if (event.target === event.currentTarget) closeForm(); }}>
+                    <form className="category-dialog__form" onSubmit={handleSubmit} aria-busy={isSaving}>
+                        <div className="category-dialog__header">
+                            <h3 id="category-dialog-title" style={{ color: "var(--color-text)", fontWeight: 700, fontSize: 17, margin: 0 }}>
                                 {editTarget ? t("cat.editTitle") : t("cat.addTitle")}
                             </h3>
-                            <button onClick={() => setShowModal(false)} style={{ background: "var(--color-border-soft)", border: "none", color: "var(--color-muted)", width: 32, height: 32, borderRadius: 8, cursor: "pointer", fontSize: 16 }}>✕</button>
+                            <button type="button" aria-label={t("common.close")} onClick={closeForm}
+                                disabled={isSaving} className="category-dialog__close">✕</button>
                         </div>
 
-                        {/* Preview */}
-                        <div style={{ display: "flex", alignItems: "center", gap: 12, background: "var(--bg-surface-low)", border: "1px solid var(--color-border-soft)", borderRadius: 12, padding: 14, marginBottom: 20 }}>
-                            <div style={{ width: 44, height: 44, borderRadius: 12, background: form.color + "20", border: `1px solid ${form.color}44`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22 }}>{form.icon}</div>
-                            <div>
-                                <div style={{ fontSize: 14, fontWeight: 700, color: "var(--color-text)" }}>{form.name || t("cat.namePlaceholder")}</div>
-                                <div style={{ fontSize: 11, color: "var(--color-subtle)" }}>{form.type === "expense" ? t("cat.expense") : form.type === "income" ? t("cat.income") : t("cat.typeBoth")}</div>
-                            </div>
-                        </div>
-
-                        <label style={{ fontSize: 11, fontWeight: 600, color: "var(--color-muted)", display: "block", marginBottom: 6 }}>{t("cat.nameLabel")}</label>
-                        <input value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} placeholder={t("cat.namePlaceholder")} maxLength={30}
-                            style={{ width: "100%", padding: "10px 14px", background: "var(--color-border-soft)", border: "1px solid var(--color-border-soft)", borderRadius: 10, color: "var(--color-text)", fontSize: 13, fontFamily: "inherit", outline: "none", marginBottom: 16, boxSizing: "border-box" }} />
-
-                        <label style={{ fontSize: 11, fontWeight: 600, color: "var(--color-muted)", display: "block", marginBottom: 8 }}>{t("cat.typeLabel")}</label>
-                        <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-                            {[{ v: "expense", l: t("cat.expense"), c: "#ff716c" }, { v: "income", l: t("cat.income"), c: "var(--color-primary)" }, { v: "both", l: t("cat.typeBoth"), c: "#a78bfa" }].map(tp => (
-                                <button key={tp.v} onClick={() => setForm(p => ({ ...p, type: tp.v }))}
-                                    style={{ flex: 1, padding: "8px 4px", borderRadius: 9, border: `1px solid ${form.type === tp.v ? tp.c + "55" : "var(--color-border-soft)"}`, background: form.type === tp.v ? tp.c + "15" : "transparent", color: form.type === tp.v ? tp.c : "var(--color-subtle)", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
-                                    {tp.l}
-                                </button>
-                            ))}
-                        </div>
-
-                        <label style={{ fontSize: 11, fontWeight: 600, color: "var(--color-muted)", display: "block", marginBottom: 8 }}>{t("cat.iconLabel")}</label>
-                        <div style={{ marginBottom: 16, maxHeight: 260, overflowY: "auto", paddingRight: 4 }}>
-                            {EMOJI_GROUPS.map(group => (
-                                <div key={group.label} style={{ marginBottom: 10 }}>
-                                    <div style={{ fontSize: 9, fontWeight: 700, color: "var(--color-subtle)", letterSpacing: 1, marginBottom: 5, textTransform: "uppercase" }}>
-                                        {group.label}
-                                    </div>
-                                    <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-                                        {group.emojis.map(e => (
-                                            <button key={e} onClick={() => setForm(p => ({ ...p, icon: e }))}
-                                                style={{ width: 34, height: 34, borderRadius: 8, border: `1px solid ${form.icon === e ? "rgba(131,155,122,.45)" : "var(--color-border-soft)"}`, background: form.icon === e ? "rgba(131,155,122,.15)" : "transparent", fontSize: 17, cursor: "pointer", flexShrink: 0 }}>
-                                                {e}
-                                            </button>
-                                        ))}
+                        <div className="category-dialog__body">
+                            <fieldset disabled={isSaving}>
+                                {/* Preview */}
+                                <div style={{ display: "flex", alignItems: "center", gap: 12, background: "var(--bg-surface-low)", border: "1px solid var(--color-border-soft)", borderRadius: 12, padding: 14, marginBottom: 20 }}>
+                                    <div style={{ width: 44, height: 44, borderRadius: 12, background: form.color + "20", border: `1px solid ${form.color}44`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22 }}>{form.icon}</div>
+                                    <div>
+                                        <div style={{ fontSize: 14, fontWeight: 700, color: "var(--color-text)", overflowWrap: "anywhere" }}>{form.name || t("cat.namePlaceholder")}</div>
+                                        <div style={{ fontSize: 11, color: "var(--color-subtle)" }}>{form.type === "expense" ? t("cat.expense") : form.type === "income" ? t("cat.income") : t("cat.typeBoth")}</div>
                                     </div>
                                 </div>
-                            ))}
-                        </div>
 
-                        <label style={{ fontSize: 11, fontWeight: 600, color: "var(--color-muted)", display: "block", marginBottom: 8 }}>{t("cat.colorLabel")}</label>
-                        <div style={{ display: "flex", gap: 8, marginBottom: 24, flexWrap: "wrap" }}>
-                            {COLOR_OPTIONS.map(c => (
-                                <button key={c} onClick={() => setForm(p => ({ ...p, color: c }))}
-                                    style={{ width: 28, height: 28, borderRadius: "50%", background: c, border: `3px solid ${form.color === c ? "#fff" : "transparent"}`, cursor: "pointer", transition: "border .15s" }} />
-                            ))}
-                        </div>
+                                <label htmlFor="category-dialog-name" style={{ fontSize: 11, fontWeight: 600, color: "var(--color-muted)", display: "block", marginBottom: 6 }}>{t("cat.nameLabel")}</label>
+                                <input id="category-dialog-name" value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} placeholder={t("cat.namePlaceholder")} maxLength={30}
+                                    style={{ width: "100%", padding: "10px 14px", background: "var(--color-border-soft)", border: "1px solid var(--color-border-soft)", borderRadius: 10, color: "var(--color-text)", fontSize: 16, fontFamily: "inherit", marginBottom: 16, boxSizing: "border-box" }} />
 
-                        <button onClick={handleSubmit} disabled={!form.name.trim()}
-                            style={{ width: "100%", padding: 12, borderRadius: 12, border: "none", background: !form.name.trim() ? "var(--color-border-soft)" : "var(--color-primary)", color: !form.name.trim() ? "#94a3b8" : "var(--color-on-primary)", fontWeight: 700, fontSize: 13, cursor: !form.name.trim() ? "not-allowed" : "pointer", opacity: !form.name.trim() ? .4 : 1, fontFamily: "inherit" }}>
-                            {editTarget ? t("cat.submitEdit") : t("cat.submitAdd")}
-                        </button>
-                    </div>
-                </div>
+                                <label style={{ fontSize: 11, fontWeight: 600, color: "var(--color-muted)", display: "block", marginBottom: 8 }}>{t("cat.typeLabel")}</label>
+                                <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+                                    {[{ v: "expense", l: t("cat.expense"), c: "#ff716c" }, { v: "income", l: t("cat.income"), c: "var(--color-primary)" }, { v: "both", l: t("cat.typeBoth"), c: "#a78bfa" }].map(tp => (
+                                        <button type="button" key={tp.v} aria-pressed={form.type === tp.v} onClick={() => setForm(p => ({ ...p, type: tp.v }))}
+                                            style={{ flex: 1, padding: "8px 4px", borderRadius: 9, border: `1px solid ${form.type === tp.v ? tp.c + "55" : "var(--color-border-soft)"}`, background: form.type === tp.v ? tp.c + "15" : "transparent", color: form.type === tp.v ? tp.c : "var(--color-subtle)", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
+                                            {tp.l}
+                                        </button>
+                                    ))}
+                                </div>
+
+                                <label style={{ fontSize: 11, fontWeight: 600, color: "var(--color-muted)", display: "block", marginBottom: 8 }}>{t("cat.iconLabel")}</label>
+                                <div className="category-dialog__icons">
+                                    {EMOJI_GROUPS.map(group => (
+                                        <div key={group.label} style={{ marginBottom: 10 }}>
+                                            <div style={{ fontSize: 9, fontWeight: 700, color: "var(--color-subtle)", letterSpacing: 1, marginBottom: 5, textTransform: "uppercase" }}>
+                                                {group.label}
+                                            </div>
+                                            <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                                                {group.emojis.map(e => (
+                                                    <button type="button" key={e} aria-pressed={form.icon === e} onClick={() => setForm(p => ({ ...p, icon: e }))}
+                                                        style={{ width: 34, height: 34, borderRadius: 8, border: `1px solid ${form.icon === e ? "rgba(131,155,122,.45)" : "var(--color-border-soft)"}`, background: form.icon === e ? "rgba(131,155,122,.15)" : "transparent", fontSize: 17, cursor: "pointer", flexShrink: 0 }}>
+                                                        {e}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                <label style={{ fontSize: 11, fontWeight: 600, color: "var(--color-muted)", display: "block", marginBottom: 8 }}>{t("cat.colorLabel")}</label>
+                                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                                    {COLOR_OPTIONS.map(c => (
+                                        <button type="button" key={c} aria-label={`${t("cat.colorLabel")} ${c}`} aria-pressed={form.color === c} onClick={() => setForm(p => ({ ...p, color: c }))}
+                                            style={{ width: 28, height: 28, borderRadius: "50%", background: c, border: `3px solid ${form.color === c ? "#fff" : "transparent"}`, cursor: "pointer", transition: "border .15s" }} />
+                                    ))}
+                                </div>
+                            </fieldset>
+                        </div>
+                        <div className="category-dialog__footer">
+                            {saveError && <p className="category-dialog__error" role="alert">{saveError}</p>}
+                            <button type="submit" className="category-dialog__submit" disabled={isSaving || !form.name.trim()}>
+                                {editTarget ? t("cat.submitEdit") : t("cat.submitAdd")}
+                            </button>
+                        </div>
+                    </form>
+                </dialog>
             )}
 
             {/* ── Page Header ── */}
@@ -322,7 +389,7 @@ const KategoriView = ({ transactions = [], customCategories, allCategoriesFromAp
                                 <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
                                     {canEdit && isHov && (
                                         <>
-                                            <button onClick={(e) => { e.stopPropagation(); openEdit(c); }} title="Edit kategori" style={{ width: 28, height: 28, borderRadius: 7, border: "none", background: "rgba(131,155,122,.12)", color: "var(--color-primary)", fontSize: 12, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>✏️</button>
+                                            <button onClick={(e) => { e.stopPropagation(); openEdit(e, c); }} title="Edit kategori" style={{ width: 28, height: 28, borderRadius: 7, border: "none", background: "rgba(131,155,122,.12)", color: "var(--color-primary)", fontSize: 12, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>✏️</button>
                                             <button onClick={(e) => { e.stopPropagation(); setConfirmDelete(c); }} title="Hapus kategori" style={{ width: 28, height: 28, borderRadius: 7, border: "none", background: "rgba(255,113,108,.1)", color: "#ff716c", fontSize: 12, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>🗑️</button>
                                         </>
                                     )}

@@ -1,0 +1,111 @@
+.category-dialog {
+    --category-viewport-height: 100dvh;
+    position: fixed;
+    inset: calc(var(--category-viewport-top, 0px) + var(--category-viewport-height) / 2) 0 auto;
+    transform: translateY(-50%);
+    box-sizing: border-box;
+    width: min(420px, calc(100% - 24px));
+    max-width: none;
+    max-height: calc(var(--category-viewport-height) - 24px);
+    margin: 0 auto;
+    padding: 0;
+    overflow: hidden;
+    background: var(--bg-deep);
+    color: var(--color-text);
+    border: 1px solid var(--color-border-soft);
+    border-radius: 20px;
+}
+
+.category-dialog::backdrop {
+    background: rgba(0, 0, 0, .7);
+    backdrop-filter: blur(8px);
+}
+
+.category-dialog__form {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(var(--category-viewport-height) - 26px);
+    --category-dialog-padding: clamp(14px, 5vw, 28px);
+}
+
+.category-dialog__header,
+.category-dialog__footer {
+    flex: none;
+    padding: 10px var(--category-dialog-padding);
+}
+
+.category-dialog__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.category-dialog__close {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--color-border-soft);
+    color: var(--color-muted);
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.category-dialog__body {
+    min-height: 0;
+    padding: 4px var(--category-dialog-padding) 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.category-dialog__body fieldset {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.category-dialog__icons {
+    max-height: 260px;
+    margin-bottom: 16px;
+    padding-right: 4px;
+    overflow-y: auto;
+}
+
+.category-dialog__footer {
+    border-top: 1px solid var(--color-border-soft);
+}
+
+.category-dialog__error {
+    max-height: 4em;
+    overflow-y: auto;
+    margin: 0 0 8px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.category-dialog__submit {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.category-dialog__submit:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
+.category-dialog :focus-visible {
+    outline: 2px solid var(--color-text);
+    outline-offset: 2px;
+}
