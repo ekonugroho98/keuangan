@@ -195,7 +195,11 @@ const Dashboard = ({ session, onLogout, showToast }) => {
     setShowAddTx(true);
   };
   const { investments, addInvestment, editInvestment, deleteInvestment } = useInvestments();
-  const { budgets, personalBudgets, addBudget, editBudget, deleteBudget, copyBudgetMonth } = useBudgets();
+  const showBudgetHistory = activeMenu === "anggaran";
+  const { budgets, personalBudgets, addBudget, editBudget, deleteBudget, copyBudgetMonth } = useBudgets({
+    includeHistory: showBudgetHistory,
+    includePersonal: showBudgetHistory || activeMenu === "laporan",
+  });
   const { goals, addGoal, editGoal, deleteGoal, topupGoal } = useGoals();
   const { debts, addDebt, editDebt, deleteDebt, payDebt } = useDebts();
   const { piutang, addPiutang, editPiutang, deletePiutang, terimaPiutang } = usePiutang();

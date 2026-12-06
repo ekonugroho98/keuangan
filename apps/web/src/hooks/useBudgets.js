@@ -20,10 +20,19 @@ function monthRange() {
     return result;
 }
 
-export function useBudgets() {
+function currentMonth() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
+export function useBudgets({ includeHistory = false, includePersonal = false } = {}) {
     const { activeHouseholdId } = useHousehold();
     const queryClient = useQueryClient();
-    const months = useMemo(monthRange, []);
+    const months = useMemo(
+        () => includeHistory ? monthRange() : [currentMonth()],
+        [includeHistory],
+    );
+    const personalMonths = includePersonal ? months : [];
 
     const results = useQueries({
         queries: months.map((month) => ({
@@ -35,6 +44,8 @@ export function useBudgets() {
                 const rows = await unwrap(await api.GET("/v1/budgets", { params: { query: { month } } }));
                 return rows.map((b) => ({ ...b, category_id: b.category.id, category: b.category.name, month }));
             },
+            staleTime: 5 * 60_000,
+            refetchInterval: false,
             enabled: !!activeHouseholdId,
         })),
     });
@@ -42,12 +53,14 @@ export function useBudgets() {
     // Anggaran pribadi (scope=member, default diri sendiri) — dipakai tab "Pribadi" di
     // AnggaranView.jsx (F5-T5). Query terpisah, tidak mengubah bentuk `budgets` lama sama sekali.
     const personalResults = useQueries({
-        queries: months.map((month) => ({
+        queries: personalMonths.map((month) => ({
             queryKey: ["budgets-personal", activeHouseholdId, month],
             queryFn: async () => {
                 const rows = await unwrap(await api.GET("/v1/budgets", { params: { query: { month, scope: "member" } } }));
                 return rows.map((b) => ({ ...b, category_id: b.category.id, category: b.category.name, month }));
             },
+            staleTime: 5 * 60_000,
+            refetchInterval: false,
             enabled: !!activeHouseholdId,
         })),
     });

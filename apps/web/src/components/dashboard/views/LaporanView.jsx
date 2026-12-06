@@ -1,9 +1,12 @@
 import { useState, useMemo, useCallback } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { parseReceiptNote } from "@karaya/shared/format";
 import { fmtRp } from "../../../utils/formatters";
 import { exportTransactionsCSV, exportTransactionsExcel } from "../../../utils/exportData";
 import { useLanguage } from "../../../i18n/LanguageContext";
 import ScopeSwitcher from "../../household/ScopeSwitcher";
+import { useHousehold } from "../../../auth/HouseholdProvider";
+import { api, unwrap } from "../../../api/client";
 import { useReportScope } from "../../../hooks/useReportScope";
 import PrediksiView from "./PrediksiView";
 import FreeTierAdBanner from "../../ui/FreeTierAdBanner";
@@ -438,6 +441,7 @@ const Heatmap = ({ dailyExpense, daysInMonth, firstDayOfWeek, periodLabel, avgPe
  * ═══════════════════════════════════════════════════════════════ */
 const LaporanView = ({ transactions: allTransactions = [], accounts = [], budgets = [], personalBudgets = [] }) => {
     const { t, lang } = useLanguage();
+    const { activeHouseholdId } = useHousehold();
     const MONTHS = MONTHS_LOCALIZED[lang] || MONTHS_LOCALIZED.id;
 
     const now = new Date();
@@ -471,6 +475,44 @@ const LaporanView = ({ transactions: allTransactions = [], accounts = [], budget
                 return { filterYear: "", filterMonth: "" };
         }
     })();
+
+    const reportBudgetMonth = filterYear && filterMonth ? `${filterYear}-${filterMonth}` : null;
+    const reportBudgetsQuery = useQuery({
+        queryKey: ["budgets", activeHouseholdId, reportBudgetMonth],
+        queryFn: async ({ signal }) => {
+            const rows = await unwrap(await api.GET("/v1/budgets", {
+                params: { query: { month: reportBudgetMonth } },
+                signal,
+            }));
+            return rows.map((budget) => ({
+                ...budget,
+                category_id: budget.category.id,
+                category: budget.category.name,
+                month: reportBudgetMonth,
+            }));
+        },
+        enabled: Boolean(activeHouseholdId && reportBudgetMonth),
+        staleTime: 5 * 60_000,
+        refetchInterval: false,
+    });
+    const reportPersonalBudgetsQuery = useQuery({
+        queryKey: ["budgets-personal", activeHouseholdId, reportBudgetMonth],
+        queryFn: async ({ signal }) => {
+            const rows = await unwrap(await api.GET("/v1/budgets", {
+                params: { query: { month: reportBudgetMonth, scope: "member" } },
+                signal,
+            }));
+            return rows.map((budget) => ({
+                ...budget,
+                category_id: budget.category.id,
+                category: budget.category.name,
+                month: reportBudgetMonth,
+            }));
+        },
+        enabled: Boolean(activeHouseholdId && reportBudgetMonth && scope.scope === "member"),
+        staleTime: 5 * 60_000,
+        refetchInterval: false,
+    });
 
     const years = [...new Set(transactions.map(tx => tx.date?.slice(0, 4)).filter(Boolean))].sort().reverse();
 
@@ -938,7 +980,9 @@ const LaporanView = ({ transactions: allTransactions = [], accounts = [], budget
                                 onClick={() => {
                                     const slug = periodLabel.toLowerCase().replace(/\s+/g, "-");
                                     const ym = filterYear && filterMonth ? `${filterYear}-${filterMonth}` : "";
-                                    const activeBudgetsList = scope.scope === "member" && personalBudgets.length > 0 ? personalBudgets : budgets;
+                                    const activeBudgetsList = scope.scope === "member"
+                                        ? reportPersonalBudgetsQuery.data ?? personalBudgets
+                                        : reportBudgetsQuery.data ?? budgets;
                                     const budgetMap = ym
                                         ? Object.fromEntries(
                                               activeBudgetsList
