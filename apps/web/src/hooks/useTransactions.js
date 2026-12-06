@@ -40,12 +40,12 @@ export function useTransactions() {
 
     const query = useQuery({
         queryKey: ["transactions", activeHouseholdId],
-        queryFn: async () => {
+        queryFn: async ({ signal }) => {
             const all = [];
             let cursor;
             do {
                 const page = await unwrap(
-                    await api.GET("/v1/transactions", { params: { query: { limit: 200, cursor } } }),
+                    await api.GET("/v1/transactions", { params: { query: { limit: 200, cursor } }, signal }),
                 );
                 all.push(...page.data);
                 cursor = page.has_more ? page.next_cursor : undefined;
@@ -57,6 +57,10 @@ export function useTransactions() {
 
     const transactions = (query.data ?? []).map(flatten);
     const invalidate = () => queryClient.invalidateQueries({ queryKey: ["transactions", activeHouseholdId] });
+    const retryTransactions = async () => {
+        await queryClient.cancelQueries({ queryKey: ["transactions", activeHouseholdId], exact: true });
+        return query.refetch();
+    };
     const invalidateMoney = () => {
         invalidate();
         queryClient.invalidateQueries({ queryKey: ["accounts"] });
@@ -138,5 +142,14 @@ export function useTransactions() {
         invalidateMoney();
     };
 
-    return { transactions, transactionsLoading: query.isLoading, addTx, addMultipleTx, editTx, deleteTx };
+    return {
+        transactions,
+        transactionsLoading: query.isLoading,
+        transactionsError: query.data ? null : query.error,
+        refetchTransactions: retryTransactions,
+        addTx,
+        addMultipleTx,
+        editTx,
+        deleteTx,
+    };
 }

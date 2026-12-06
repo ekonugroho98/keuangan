@@ -163,8 +163,17 @@ const Dashboard = ({ session, onLogout, showToast }) => {
   });
 
   // ── Household & domain hooks (apps/api, 07-frontend.md §3) ─────────────
-  const { accounts, accountsLoading, addAccount, adjustBalance } = useAccounts();
-  const { transactions, transactionsLoading, addTx, addMultipleTx, editTx: editTxApi, deleteTx: deleteTxApi } = useTransactions();
+  const { accounts, accountsLoading, accountsError, refetchAccounts, addAccount, adjustBalance } = useAccounts();
+  const {
+    transactions,
+    transactionsLoading,
+    transactionsError,
+    refetchTransactions,
+    addTx,
+    addMultipleTx,
+    editTx: editTxApi,
+    deleteTx: deleteTxApi,
+  } = useTransactions();
   const { addTransfer: addTransferApi } = useTransfers();
   const { customCategories, allCategoriesFromApi, addCategory, editCategory, deleteCategory } = useCategories();
   const defaultExpenseCat =
@@ -216,6 +225,30 @@ const Dashboard = ({ session, onLogout, showToast }) => {
   }, [aiConfig?.apiKey, isPlanAiActive]);
 
   const loading = accountsLoading || transactionsLoading;
+  const initialDataError = accountsError || transactionsError;
+  const [loadingSlow, setLoadingSlow] = useState(false);
+  const [retryingInitialData, setRetryingInitialData] = useState(false);
+  const initialDataFailed = Boolean(initialDataError && !retryingInitialData);
+  const showInitialLoading = loading || retryingInitialData || initialDataFailed;
+
+  useEffect(() => {
+    if (!showInitialLoading || initialDataFailed) {
+      setLoadingSlow(false);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setLoadingSlow(true), 5000);
+    return () => window.clearTimeout(timer);
+  }, [showInitialLoading, initialDataFailed, retryingInitialData]);
+
+  const retryInitialData = async () => {
+    setRetryingInitialData(true);
+    setLoadingSlow(false);
+    try {
+      await Promise.all([refetchAccounts(), refetchTransactions()]);
+    } finally {
+      setRetryingInitialData(false);
+    }
+  };
 
   // Fallback eksekusi recurring jatuh tempo (pg_cron belum aktif sampai Fase 5, F5-T7)
   useEffect(() => {
@@ -774,8 +807,60 @@ const Dashboard = ({ session, onLogout, showToast }) => {
     catTotals,
   };
 
-  if (loading || session === undefined) {
-    return <DashboardSkeleton />;
+  if (showInitialLoading || session === undefined) {
+    return (
+      <>
+        <DashboardSkeleton />
+        {(loadingSlow || initialDataFailed) && (
+          <div
+            role={initialDataFailed ? "alert" : "status"}
+            style={{
+              position: "fixed",
+              left: 14,
+              right: 14,
+              bottom: "calc(14px + env(safe-area-inset-bottom))",
+              zIndex: 10000,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              padding: "14px 16px",
+              border: "1px solid var(--color-border, #d8e0d7)",
+              borderRadius: 16,
+              background: "var(--bg-surface, #fff)",
+              color: "var(--color-text, #26332a)",
+              boxShadow: "0 8px 28px rgba(0,0,0,.12)",
+              fontSize: 13,
+              fontWeight: 700,
+            }}
+          >
+            <span>
+              {initialDataFailed
+                ? "Data belum berhasil dimuat. Cek koneksi lalu coba lagi."
+                : "Memuat rekening dan transaksi lebih lama dari biasanya."}
+            </span>
+            <button
+              type="button"
+              onClick={retryInitialData}
+              disabled={retryingInitialData}
+              style={{
+                flexShrink: 0,
+                border: 0,
+                borderRadius: 999,
+                padding: "9px 13px",
+                background: "var(--color-primary, #3f5142)",
+                color: "var(--color-on-primary, #fff)",
+                font: "inherit",
+                cursor: retryingInitialData ? "wait" : "pointer",
+                opacity: retryingInitialData ? 0.65 : 1,
+              }}
+            >
+              {retryingInitialData ? "Mencoba…" : "Coba lagi"}
+            </button>
+          </div>
+        )}
+      </>
+    );
   }
 
   return (

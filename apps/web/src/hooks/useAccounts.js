@@ -14,12 +14,16 @@ export function useAccounts() {
 
     const query = useQuery({
         queryKey: ["accounts", activeHouseholdId],
-        queryFn: async () => unwrap(await api.GET("/v1/accounts", { params: { query: {} } })),
+        queryFn: async ({ signal }) => unwrap(await api.GET("/v1/accounts", { params: { query: {} }, signal })),
         enabled: !!activeHouseholdId,
     });
 
     const accounts = query.data?.data ?? [];
     const invalidate = () => queryClient.invalidateQueries({ queryKey: ["accounts", activeHouseholdId] });
+    const retryAccounts = async () => {
+        await queryClient.cancelQueries({ queryKey: ["accounts", activeHouseholdId], exact: true });
+        return query.refetch();
+    };
     const invalidateMoney = () => {
         invalidate();
         queryClient.invalidateQueries({ queryKey: ["transactions"] });
@@ -56,8 +60,9 @@ export function useAccounts() {
     return {
         accounts,
         accountsLoading: query.isLoading,
+        accountsError: query.data ? null : query.error,
         totals: query.data?.totals ?? { visible_balance: 0, hidden_private_accounts: 0 },
-        refetchAccounts: invalidate,
+        refetchAccounts: retryAccounts,
         addAccount,
         updateAccount,
         adjustBalance,

@@ -50,10 +50,33 @@
       @keyframes spin {
         to { transform: rotate(360deg); }
       }
+      .app-startup {
+        min-height: 100vh;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 14px;
+        background: #f4f7f4;
+        color: #3f5142;
+        font: 600 14px system-ui, sans-serif;
+      }
+      .app-startup-indicator {
+        width: 30px;
+        height: 30px;
+        border: 3px solid rgba(63, 81, 66, .18);
+        border-top-color: #3f5142;
+        border-radius: 50%;
+        animation: spin .8s linear infinite;
+      }
     </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="app-startup" role="status" aria-live="polite">
+        <span class="app-startup-indicator" aria-hidden="true"></span>
+        <span>Memuat Keluarga Berkembang…</span>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
