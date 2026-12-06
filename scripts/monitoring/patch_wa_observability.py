@@ -71,11 +71,16 @@ def main() -> None:
 
     wa_source = wa.read_text("utf-8")
     if 'ev["_monitor_polled_at"] = time.monotonic()' not in wa_source:
-        marker = "            if not isinstance(ev, dict):\n                continue\n"
-        if marker not in wa_source:
+        markers = (
+            "            if not isinstance(ev, dict):\n                continue\n",
+            "                if not isinstance(ev, dict):\n                    continue\n",
+        )
+        marker = next((candidate for candidate in markers if candidate in wa_source), None)
+        if marker is None:
             raise RuntimeError("WhatsApp poll event loop was not found; refusing to patch")
+        indentation = marker.split("if not isinstance", 1)[0]
         wa.write_text(
-            wa_source.replace(marker, marker + '            ev["_monitor_polled_at"] = time.monotonic()\n', 1),
+            wa_source.replace(marker, marker + indentation + 'ev["_monitor_polled_at"] = time.monotonic()\n', 1),
             "utf-8",
         )
 
