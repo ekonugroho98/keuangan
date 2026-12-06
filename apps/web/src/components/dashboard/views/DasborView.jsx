@@ -56,6 +56,16 @@ const sectionTitle = {
     lineHeight: 1.2,
 };
 
+/* Compact short Rupiah formatter for axis labels and badges. */
+function fmtCompactRp(val) {
+    const abs = Math.abs(val || 0);
+    const sign = val < 0 ? "-" : "";
+    if (abs >= 1_000_000_000) return `${sign}Rp ${(abs / 1_000_000_000).toLocaleString("id-ID", { maximumFractionDigits: 1 })}M`;
+    if (abs >= 1_000_000) return `${sign}Rp ${(abs / 1_000_000).toLocaleString("id-ID", { maximumFractionDigits: 1 })}jt`;
+    if (abs >= 1_000) return `${sign}Rp ${Math.round(abs / 1_000)}rb`;
+    return `${sign}Rp ${abs}`;
+}
+
 /* ═══ Smooth SVG area chart ═══ */
 function AreaChart({ transactions, isScopeIncome, isScopeExpense }) {
     const now = new Date();
