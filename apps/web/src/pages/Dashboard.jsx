@@ -166,8 +166,6 @@ const Dashboard = ({ session, onLogout, showToast }) => {
   const { accounts, accountsLoading, accountsError, refetchAccounts, addAccount, adjustBalance } = useAccounts();
   const {
     transactions,
-    transactionsLoading,
-    transactionsError,
     refetchTransactions,
     addTx,
     addMultipleTx,
@@ -228,8 +226,10 @@ const Dashboard = ({ session, onLogout, showToast }) => {
     };
   }, [aiConfig?.apiKey, isPlanAiActive]);
 
-  const loading = accountsLoading || transactionsLoading;
-  const initialDataError = accountsError || transactionsError;
+  // Accounts define the dashboard's base structure. Transactions may be numerous or slow to
+  // parse on mobile, so render the dashboard with an empty/recent list while they load.
+  const loading = accountsLoading;
+  const initialDataError = accountsError;
   const [loadingSlow, setLoadingSlow] = useState(false);
   const [retryingInitialData, setRetryingInitialData] = useState(false);
   const initialDataFailed = Boolean(initialDataError && !retryingInitialData);
