@@ -1,4 +1,5 @@
 import { Component } from "react";
+import { reportClientError } from "../../observability/clientErrors";
 
 export default class AppErrorBoundary extends Component {
   state = { error: null };
@@ -9,6 +10,7 @@ export default class AppErrorBoundary extends Component {
 
   componentDidCatch(error, info) {
     console.error("Application render failed", error, info.componentStack);
+    reportClientError(error, "react_boundary");
   }
 
   render() {

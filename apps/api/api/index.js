@@ -8038,59 +8038,6 @@ var cors = (options) => {
   };
 };
 
-// ../../node_modules/.pnpm/hono@4.13.13/node_modules/hono/dist/utils/color.js
-function getColorEnabled() {
-  const { process: process2, Deno } = globalThis;
-  return !(typeof Deno?.noColor === "boolean" ? Deno.noColor : process2 !== void 0 ? "NO_COLOR" in process2?.env : false);
-}
-async function getColorEnabledAsync() {
-  const { navigator: navigator2 } = globalThis;
-  const cfWorkers = "cloudflare:workers";
-  return !(navigator2 !== void 0 && navigator2.userAgent === "Cloudflare-Workers" ? await (async () => {
-    try {
-      return "NO_COLOR" in ((await import(cfWorkers)).env ?? {});
-    } catch {
-      return false;
-    }
-  })() : !getColorEnabled());
-}
-
-// ../../node_modules/.pnpm/hono@4.13.13/node_modules/hono/dist/middleware/logger/index.js
-var humanize = (times) => {
-  const [delimiter, separator] = [",", "."];
-  return times.map((v) => v.replace(/(\d)(?=(\d\d\d)+(?!\d))/g, "$1" + delimiter)).join(separator);
-};
-var time = (start) => {
-  const delta = Date.now() - start;
-  return humanize([delta < 1e3 ? delta + "ms" : Math.round(delta / 1e3) + "s"]);
-};
-var colorStatus = async (status) => {
-  if (await getColorEnabledAsync()) switch (status / 100 | 0) {
-    case 5:
-      return `\x1B[31m${status}\x1B[0m`;
-    case 4:
-      return `\x1B[33m${status}\x1B[0m`;
-    case 3:
-      return `\x1B[36m${status}\x1B[0m`;
-    case 2:
-      return `\x1B[32m${status}\x1B[0m`;
-  }
-  return `${status}`;
-};
-async function log(fn, prefix, method, path, status = 0, elapsed) {
-  fn(prefix === "<--" ? `${prefix} ${method} ${path}` : `${prefix} ${method} ${path} ${await colorStatus(status)} ${elapsed}`);
-}
-var logger = (fn = console.log) => {
-  return async function logger2(c, next) {
-    const { method, url } = c.req;
-    const path = url.slice(url.indexOf("/", 8));
-    await log(fn, "<--", method, path);
-    const start = Date.now();
-    await next();
-    await log(fn, "-->", method, path, c.res.status, time(start));
-  };
-};
-
 // ../../packages/shared/src/errors.ts
 var ERROR_CODES = [
   "validation_error",
@@ -10319,7 +10266,7 @@ import net from "net";
 import tls from "tls";
 import crypto5 from "crypto";
 import Stream from "stream";
-import { performance } from "perf_hooks";
+import { performance as performance2 } from "perf_hooks";
 
 // ../../node_modules/.pnpm/postgres@3.4.9/node_modules/postgres/src/result.js
 var Result = class extends Array {
@@ -10696,7 +10643,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
     hostIndex = (hostIndex + 1) % port.length;
   }
   function reconnect() {
-    setTimeout(connect, closedTime ? Math.max(0, closedTime + delay - performance.now()) : 0);
+    setTimeout(connect, closedTime ? Math.max(0, closedTime + delay - performance2.now()) : 0);
   }
   function connected() {
     try {
@@ -10769,7 +10716,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
     if (initial)
       return reconnect();
     !hadError && (query || sent.length) && error(Errors.connection("CONNECTION_CLOSED", options, socket));
-    closedTime = performance.now();
+    closedTime = performance2.now();
     hadError && options.shared.retries++;
     delay = (typeof backoff2 === "function" ? backoff2(options.shared.retries) : backoff2) * 1e3;
     onclose(connection2, Errors.connection("CONNECTION_CLOSED", options, socket));
@@ -13318,6 +13265,35 @@ async function requireUserId(c) {
   return payload.sub;
 }
 
+// src/middleware/request-metrics.ts
+function normalizePath(path) {
+  return path.replace(/\/[0-9a-f]{8}-[0-9a-f-]{27,}/gi, "/:id").replace(/\/\d{1,20}(?=\/|$)/g, "/:id").replace(/\/[A-Za-z0-9_-]{32,}(?=\/|$)/g, "/:id");
+}
+var requestMetrics = () => async (c, next) => {
+  const startedAt = performance.now();
+  let thrown = false;
+  try {
+    await next();
+  } catch (error) {
+    thrown = true;
+    throw error;
+  } finally {
+    const status = thrown ? Math.max(c.res.status, 500) : c.res.status;
+    const record = {
+      event: "http_request",
+      request_id: c.get("requestId"),
+      method: c.req.method,
+      path: normalizePath(c.req.path),
+      status,
+      duration_ms: Math.round((performance.now() - startedAt) * 10) / 10
+    };
+    const line = JSON.stringify(record);
+    if (status >= 500) console.error(line);
+    else if (status >= 400) console.warn(line);
+    else console.info(line);
+  }
+};
+
 // src/routes/health.ts
 var HealthResponse = external_exports.object({
   status: external_exports.literal("ok"),
@@ -13341,6 +13317,103 @@ var healthApp = new OpenAPIHono();
 healthApp.openapi(healthRoute, async (c) => {
   const db = await checkDbHealth();
   return c.json({ status: "ok", version: "0.1.0", db }, 200);
+});
+
+// src/routes/ready.ts
+var ReadinessResponse = external_exports.object({
+  status: external_exports.enum(["ready", "not_ready"]),
+  db: external_exports.enum(["ok", "not_configured", "error"]),
+  db_latency_ms: external_exports.number().nullable()
+});
+var readyRoute = createRoute({
+  method: "get",
+  path: "/v1/ready",
+  summary: "Kesiapan layanan",
+  description: "Memeriksa kesiapan API dan koneksi database. Gunakan endpoint ini untuk synthetic monitoring.",
+  tags: ["system"],
+  responses: {
+    200: { content: { "application/json": { schema: ReadinessResponse } }, description: "API dan database siap" },
+    503: { content: { "application/json": { schema: ReadinessResponse } }, description: "API belum siap menerima trafik" }
+  }
+});
+var readyApp = new OpenAPIHono();
+readyApp.openapi(readyRoute, async (c) => {
+  const startedAt = performance.now();
+  const db = await checkDbHealth();
+  const ready = db === "ok";
+  return c.json(
+    {
+      status: ready ? "ready" : "not_ready",
+      db,
+      db_latency_ms: db === "not_configured" ? null : Math.round((performance.now() - startedAt) * 10) / 10
+    },
+    ready ? 200 : 503
+  );
+});
+
+// src/routes/telemetry.ts
+var ClientError = external_exports.object({
+  source: external_exports.enum(["react_boundary", "window_error", "unhandled_rejection"]),
+  name: external_exports.string().trim().min(1).max(80),
+  message: external_exports.string().trim().min(1).max(240),
+  path: external_exports.string().trim().max(120),
+  release: external_exports.string().trim().max(40)
+});
+var windows = /* @__PURE__ */ new Map();
+var MAX_REQUEST_BYTES = 2048;
+var MAX_EVENTS_PER_MINUTE = 12;
+function scrub(value) {
+  return value.replace(/Bearer\s+\S+/gi, "Bearer [redacted]").replace(/(?:sk-kb-|kf_live_)[A-Za-z0-9_-]+/gi, "[redacted-key]").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted-email]").replace(/\b\+?\d[\d\s().-]{8,}\d\b/g, "[redacted-number]").replace(/https?:\/\/\S+/gi, "[redacted-url]").slice(0, 240);
+}
+function safePath(value) {
+  return value.split("/").map((segment) => {
+    if (/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(segment) || segment.length > 32) return ":id";
+    return segment.replace(/[^\w.-]/g, "");
+  }).join("/").slice(0, 120);
+}
+function allowedRequest(key, now) {
+  const current = windows.get(key);
+  if (!current || now - current.startedAt >= 6e4) {
+    if (windows.size >= 2e3) {
+      for (const [entry, value] of windows) {
+        if (now - value.startedAt >= 6e4) windows.delete(entry);
+      }
+    }
+    if (!current && windows.size >= 2e3) return false;
+    windows.set(key, { startedAt: now, count: 1 });
+    return true;
+  }
+  if (current.count >= MAX_EVENTS_PER_MINUTE) return false;
+  current.count += 1;
+  return true;
+}
+var telemetryApp = new OpenAPIHono();
+telemetryApp.post("/v1/telemetry/client-errors", async (c) => {
+  const contentLength = Number(c.req.header("content-length") || 0);
+  if (contentLength > MAX_REQUEST_BYTES) return c.json({ error: "payload_too_large" }, 413);
+  const forwardedFor = c.req.header("x-forwarded-for")?.split(",")[0]?.trim();
+  const sourceKey = forwardedFor || "unknown";
+  if (!allowedRequest(sourceKey, Date.now())) return c.json({ error: "rate_limited" }, 429);
+  const body = await c.req.text();
+  if (body.length > MAX_REQUEST_BYTES) return c.json({ error: "payload_too_large" }, 413);
+  let raw2 = null;
+  try {
+    raw2 = JSON.parse(body);
+  } catch {
+    return c.json({ error: "invalid_event" }, 400);
+  }
+  const parsed = ClientError.safeParse(raw2);
+  if (!parsed.success) return c.json({ error: "invalid_event" }, 400);
+  console.error(JSON.stringify({
+    event: "browser_error",
+    request_id: c.get("requestId"),
+    source: parsed.data.source,
+    name: scrub(parsed.data.name),
+    message: scrub(parsed.data.message),
+    path: safePath(parsed.data.path),
+    release: parsed.data.release.replace(/[^\w.+-]/g, "").slice(0, 40)
+  }));
+  return c.json({ received: true }, 202);
 });
 
 // src/services/features.ts
@@ -25030,7 +25103,6 @@ function buildApp() {
       "http://localhost:5173"
     ])
   );
-  app2.use("*", logger());
   app2.use(
     "*",
     cors({
@@ -25046,6 +25118,7 @@ function buildApp() {
     c.header("X-Request-Id", id);
     await next();
   });
+  app2.use("*", requestMetrics());
   app2.use("*", auditMiddleware());
   app2.onError((err, c) => {
     const requestId = c.get("requestId");
@@ -25056,6 +25129,8 @@ function buildApp() {
     return c.json({ error: { code: "internal_error", message: "Terjadi kesalahan pada server.", request_id: requestId } }, 500);
   });
   app2.route("/", healthApp);
+  app2.route("/", readyApp);
+  app2.route("/", telemetryApp);
   app2.route("/", invitationsPublicApp);
   app2.route("/", toolsApp);
   app2.openAPIRegistry.registerComponent("securitySchemes", "bearerJwt", {

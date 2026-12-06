@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Keluarga Berkembang production monitoring every two minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+AccuracySec=15s
+Unit=kb-monitor.service
+
+[Install]
+WantedBy=timers.target

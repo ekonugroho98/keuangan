@@ -5,6 +5,9 @@ import App from './App.jsx'
 import { LanguageProvider } from './i18n/LanguageContext.jsx'
 import { ThemeProvider } from './i18n/ThemeContext.jsx'
 import AppErrorBoundary from './components/ui/AppErrorBoundary.jsx'
+import { installClientErrorReporting } from './observability/clientErrors.js'
+
+installClientErrorReporting()
 
 // Default query client (07-frontend.md §6): staleTime pendek untuk list, cache tidak disimpan
 // ke localStorage (data keuangan, selalu fresh dari apps/api saat sesi baru).

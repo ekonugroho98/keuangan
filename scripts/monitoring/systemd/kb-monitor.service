@@ -1,0 +1,15 @@
+[Unit]
+Description=Keluarga Berkembang production health and latency monitor
+After=network-online.target token-gatekeeper.service token-gatekeeper-backend.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+EnvironmentFile=/etc/token-gatekeeper.env
+ExecStart=/usr/bin/python3 /opt/token-gatekeeper/kb_monitor.py
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/token-gatekeeper/monitoring

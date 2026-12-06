@@ -1,11 +1,13 @@
 import { OpenAPIHono } from '@hono/zod-openapi'
 import { apiReference } from '@scalar/hono-api-reference'
 import { cors } from 'hono/cors'
-import { logger } from 'hono/logger'
 import { ApiError } from '@karaya/shared/errors'
 import { env } from './env'
 import { requireAuth } from './auth/middleware'
+import { requestMetrics } from './middleware/request-metrics'
 import { healthApp } from './routes/health'
+import { readyApp } from './routes/ready'
+import { telemetryApp } from './routes/telemetry'
 import { accountsApp } from './routes/accounts'
 import { categoriesApp } from './routes/categories'
 import { transactionsApp } from './routes/transactions'
@@ -56,7 +58,6 @@ export function buildApp() {
     ]),
   )
 
-  app.use('*', logger())
   app.use(
     '*',
     cors({
@@ -75,8 +76,10 @@ export function buildApp() {
     await next()
   })
 
+  app.use('*', requestMetrics())
+
   // Audit log (Fase 6): dipasang di root app SEBELUM `.route()` mana pun, sama seperti
-  // logger()/cors()/requestId di atas — middleware di root app membungkus SEMUA request termasuk
+  // request metrics/CORS/request ID di atas — middleware di root app membungkus SEMUA request termasuk
   // yang ditambahkan lewat .route() belakangan, beda dari wildcard di DALAM sub-app (lihat catatan
   // di bawah soal kenapa sub-app auth harus didaftarkan setelah route publik).
   app.use('*', auditMiddleware())
@@ -104,7 +107,7 @@ export function buildApp() {
   // di-insert panggilan sebelumnya (DALAM request yang SAMA) masih 'in_progress'.
   //
   // Perbaikan: requireAuth() SEKARANG hanya didaftarkan SATU KALI di root app (di bawah), BUKAN
-  // lagi per sub-app. Middleware wildcard di ROOT app (logger/cors/requestId/audit di atas, dan
+  // lagi per sub-app. Middleware wildcard di ROOT app (request metrics/cors/requestId/audit di atas, dan
   // requireAuth() di bawah) TIDAK kena bug ini — hanya wildcard yang didaftarkan DI DALAM sebuah
   // sub-app yang di-.route()-kan belakangan yang berakumulasi. Middleware yang MENOLAK sesuatu
   // secara spesifik-resource (bukan requireAuth() yang netral) tetap harus dipanggil langsung di
@@ -114,6 +117,8 @@ export function buildApp() {
   // belum tentu punya household) → requireAuth() SATU KALI → baru semua sub-app domain yang butuh
   // actor lengkap (household wajib ada).
   app.route('/', healthApp)
+  app.route('/', readyApp)
+  app.route('/', telemetryApp)
   app.route('/', invitationsPublicApp)
   app.route('/', toolsApp)
 
