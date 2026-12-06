@@ -28,38 +28,56 @@ function flatten(tx) {
 }
 
 /**
- * DasborView/LaporanView/PrediksiView menghitung agregat (bulan-ke-bulan, grafik, dsb.) langsung
- * dari seluruh riwayat transaksi di client (lihat DasborView.jsx) — bukan dari endpoint ringkasan
- * periode. GET /v1/transactions baru dipaginasi cursor (05-api.md §4.5), jadi di sini kita tarik
- * semua halaman sekaligus saat mount supaya bentuk `transactions` tetap array datar seperti dulu
- * dan view-view itu tidak perlu diubah.
+ * Render the newest page immediately so the dashboard can open, then load older pages in a
+ * separate background query. Reports still receive the full transaction history once that query
+ * finishes, while initial navigation does not wait for every historical page.
  */
 export function useTransactions() {
     const { activeHouseholdId } = useHousehold();
     const queryClient = useQueryClient();
+    const recentQueryKey = ["transactions", activeHouseholdId, "recent"];
 
-    const query = useQuery({
-        queryKey: ["transactions", activeHouseholdId],
-        queryFn: async ({ signal }) => {
-            const all = [];
-            let cursor;
-            do {
-                const page = await unwrap(
-                    await api.GET("/v1/transactions", { params: { query: { limit: 200, cursor } }, signal }),
-                );
-                all.push(...page.data);
-                cursor = page.has_more ? page.next_cursor : undefined;
-            } while (cursor);
-            return all;
-        },
+    const recentQuery = useQuery({
+        queryKey: recentQueryKey,
+        queryFn: async ({ signal }) => unwrap(
+            await api.GET("/v1/transactions", { params: { query: { limit: 200 } }, signal }),
+        ),
         enabled: !!activeHouseholdId,
     });
 
-    const transactions = (query.data ?? []).map(flatten);
+    const historyCursor = recentQuery.data?.has_more ? recentQuery.data.next_cursor : null;
+    const historyQueryKey = ["transactions", activeHouseholdId, "history", historyCursor];
+    const historyQuery = useQuery({
+        queryKey: historyQueryKey,
+        queryFn: async ({ signal }) => {
+            const older = [];
+            let cursor = historyCursor;
+            while (cursor) {
+                const page = await unwrap(
+                    await api.GET("/v1/transactions", { params: { query: { limit: 200, cursor } }, signal }),
+                );
+                older.push(...page.data);
+                cursor = page.has_more ? page.next_cursor : undefined;
+            }
+            return older;
+        },
+        enabled: !!activeHouseholdId && !!historyCursor,
+        staleTime: Infinity,
+        refetchInterval: false,
+        refetchOnWindowFocus: false,
+    });
+
+    const recentTransactions = recentQuery.data?.data ?? [];
+    const recentIds = new Set(recentTransactions.map((tx) => tx.id));
+    const transactions = [
+        ...recentTransactions,
+        ...(historyQuery.data ?? []).filter((tx) => !recentIds.has(tx.id)),
+    ].map(flatten);
+
     const invalidate = () => queryClient.invalidateQueries({ queryKey: ["transactions", activeHouseholdId] });
     const retryTransactions = async () => {
-        await queryClient.cancelQueries({ queryKey: ["transactions", activeHouseholdId], exact: true });
-        return query.refetch();
+        await queryClient.cancelQueries({ queryKey: recentQueryKey, exact: true });
+        return recentQuery.refetch();
     };
     const invalidateMoney = () => {
         invalidate();
@@ -144,8 +162,8 @@ export function useTransactions() {
 
     return {
         transactions,
-        transactionsLoading: query.isLoading,
-        transactionsError: query.data ? null : query.error,
+        transactionsLoading: recentQuery.isLoading,
+        transactionsError: recentQuery.data ? null : recentQuery.error,
         refetchTransactions: retryTransactions,
         addTx,
         addMultipleTx,
