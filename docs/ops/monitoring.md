@@ -27,6 +27,7 @@ The monitoring baseline is designed to use the existing Vercel and VPS setup wit
 - WhatsApp inbound delivery or send duration: over 10 seconds.
 - WhatsApp reply p95 over the rolling 15-minute window: 30 seconds for text, 60 seconds for voice, or 90 seconds for receipts; at least 5 messages are required before a percentile alert is emitted.
 - Recovery notifications are sent after a previously active alert clears.
+- Telegram delivery is logged; failed notifications remain pending and retry on the next check.
 
 Thresholds are starting points. Review real p50/p95 values after the first week and adjust them to observed traffic.
 

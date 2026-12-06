@@ -336,18 +336,27 @@ def main() -> int:
 
     active = sorted(key for key, item in failures.items() if item["count"] >= FAILURES_BEFORE_ALERT)
     previously_active = set(previous.get("active") or [])
-    became_active = [key for key in active if key not in previously_active]
-    recovered = [key for key in sorted(previously_active) if key not in active]
+    active_set = set(active)
+    became_active = sorted(active_set - previously_active)
+    recovered = sorted(previously_active - active_set)
+    notified_active = set(previously_active)
     if became_active:
         lines = ["⚠️ Keluarga Berkembang: monitoring menemukan kendala" ]
         lines.extend(f"• {descriptions.get(key) or (failures.get(key) or {}).get('description') or key}" for key in became_active)
-        send_telegram("\n".join(lines))
+        delivered = send_telegram("\n".join(lines))
+        print(json.dumps({"event": "monitor_alert_delivery", "kind": "problem", "delivered": delivered}), flush=True)
+        if delivered:
+            notified_active.update(became_active)
     if recovered:
         lines = ["✅ Keluarga Berkembang: layanan pulih" ]
         lines.extend(f"• {key}" for key in recovered)
-        send_telegram("\n".join(lines))
+        delivered = send_telegram("\n".join(lines))
+        print(json.dumps({"event": "monitor_alert_delivery", "kind": "recovery", "delivered": delivered}), flush=True)
+        if delivered:
+            notified_active.difference_update(recovered)
 
-    write_state({"failures": failures, "active": active, "updated_at": time.time()})
+    # Keep alerts pending until Telegram confirms delivery so transient failures retry next cycle.
+    write_state({"failures": failures, "active": sorted(notified_active), "updated_at": time.time()})
     return 0
 
 
