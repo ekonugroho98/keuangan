@@ -139,7 +139,7 @@ def main() -> None:
             return False
         started = time.monotonic()
         try:
-            result = self._send_bridge_message_impl(bridge_port, chat_id, message, reply_to)
+            result = self.send_bridge_message_impl(bridge_port, chat_id, message, reply_to)
             record_stage("whatsapp_send", (time.monotonic() - started) * 1000, result)
             return result
         except Exception:
