@@ -1,9 +1,10 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { parseReceiptNote } from "@karaya/shared/format";
 import { fmtRp } from "../../../utils/formatters";
 import { exportTransactionsCSV, exportTransactionsExcel } from "../../../utils/exportData";
 import { useLanguage } from "../../../i18n/LanguageContext";
 import ScopeSwitcher from "../../household/ScopeSwitcher";
+import { useReportScope } from "../../../hooks/useReportScope";
 import PrediksiView from "./PrediksiView";
 import FreeTierAdBanner from "../../ui/FreeTierAdBanner";
 
@@ -183,7 +184,7 @@ const ChartToggle = ({ value, options, onChange }) => (
 /* ═══════════════════════════════════════════════════════════════
  * KPI Card with MoM delta
  * ═══════════════════════════════════════════════════════════════ */
-const KpiCard = ({ label, value, delta, deltaGood, icon, accent }) => (
+const KpiCard = ({ label, value, delta, deltaGood, comparisonLabel, icon, accent }) => (
     <div style={{ flex: 1, minWidth: "min(100%, 170px)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
             <div style={{
@@ -202,7 +203,7 @@ const KpiCard = ({ label, value, delta, deltaGood, icon, accent }) => (
         }}>{value}</div>
         {delta && (
             <span className={deltaGood ? "chip chip-mint" : "chip chip-red"} style={{ fontSize: 10, padding: "3px 10px" }}>
-                {deltaGood ? "↑" : "↓"} {delta} vs bulan lalu
+                {delta.startsWith("+") ? "↑" : "↓"} {delta} {comparisonLabel ? `vs ${comparisonLabel}` : ""}
             </span>
         )}
     </div>
@@ -283,15 +284,14 @@ const DonutChart = ({ segments, total }) => {
 /* ═══════════════════════════════════════════════════════════════
  * Daily Line Chart — smooth bezier
  * ═══════════════════════════════════════════════════════════════ */
-const LineChart = ({ days, dailyExpense, maxDaily, avgPerDay, daysInMonth, periodLabel }) => {
-    const W = 560, H = 160, PAD = 12;
+const LineChart = ({ series, maxValue, averageValue, periodLabel }) => {
+    const W = Math.max(560, series.length * 34), H = 160, PAD = 12;
     const cW = W - 2 * PAD, cH = H - 2 * PAD - 8;
 
-    const pts = days.map(day => ({
-        day,
-        val: dailyExpense[day] || 0,
-        x: PAD + ((day - 1) / Math.max(daysInMonth - 1, 1)) * cW,
-        y: PAD + cH - (maxDaily > 1 ? ((dailyExpense[day] || 0) / maxDaily) * cH : 0),
+    const pts = series.map((point, index) => ({
+        ...point,
+        x: PAD + (index / Math.max(series.length - 1, 1)) * cW,
+        y: PAD + cH - (maxValue > 1 ? (point.value / maxValue) * cH : 0),
     }));
 
     let d = `M ${pts[0].x} ${pts[0].y}`;
@@ -301,11 +301,11 @@ const LineChart = ({ days, dailyExpense, maxDaily, avgPerDay, daysInMonth, perio
         d += ` C ${cx} ${p1.y}, ${cx} ${p2.y}, ${p2.x} ${p2.y}`;
     }
     const area = d + ` L ${pts[pts.length - 1].x} ${PAD + cH} L ${pts[0].x} ${PAD + cH} Z`;
-    const avgY = maxDaily > 1 ? PAD + cH - (avgPerDay / maxDaily) * cH : PAD + cH;
+    const avgY = maxValue > 1 ? PAD + cH - (averageValue / maxValue) * cH : PAD + cH;
 
     return (
         <>
-            <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", overflow: "visible", display: "block" }}>
+                <svg viewBox={`0 0 ${W} ${H}`} style={{ width: series.length > 16 ? W : "100%", height: "auto", overflow: "visible", display: "block" }}>
                 <defs>
                     <linearGradient id="laporan-line-grad" x1="0" x2="0" y1="0" y2="1">
                         <stop offset="0%" stopColor="var(--color-primary)" stopOpacity=".35" />
@@ -318,7 +318,7 @@ const LineChart = ({ days, dailyExpense, maxDaily, avgPerDay, daysInMonth, perio
                         stroke="var(--color-border-soft)" strokeWidth={0.5} strokeDasharray="2 4" />
                 ))}
                 <path d={area} fill="url(#laporan-line-grad)" />
-                {avgPerDay > 0 && maxDaily > 1 && (
+                {averageValue > 0 && maxValue > 1 && (
                     <>
                         <line x1={PAD} x2={PAD + cW} y1={avgY} y2={avgY}
                             stroke="#f59e0b" strokeWidth={1} strokeDasharray="4,3" opacity={0.8} />
@@ -327,22 +327,22 @@ const LineChart = ({ days, dailyExpense, maxDaily, avgPerDay, daysInMonth, perio
                     </>
                 )}
                 <path d={d} stroke="var(--color-primary)" strokeWidth={2.2} fill="none" strokeLinecap="round" />
-                {pts.filter(p => p.val > 0).map(p => {
-                    const isHigh = p.val >= maxDaily * 0.7;
-                    const isMed = p.val >= maxDaily * 0.4;
+                {pts.filter(p => p.value > 0).map(p => {
+                    const isHigh = p.value >= maxValue * 0.7;
+                    const isMed = p.value >= maxValue * 0.4;
                     const color = isHigh ? "var(--color-expense)" : isMed ? "var(--color-amber)" : "var(--color-primary)";
                     return (
-                        <circle key={p.day} cx={p.x} cy={p.y} r={2.8}
+                        <circle key={p.key} cx={p.x} cy={p.y} r={2.8}
                             fill={color}
                             stroke="var(--bg-surface)" strokeWidth={1.8}>
-                            <title>{p.day} {periodLabel}: {fmtRp(p.val)}</title>
+                            <title>{p.label} {periodLabel}: {fmtRp(p.value)}</title>
                         </circle>
                     );
                 })}
             </svg>
-            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6, padding: "0 2px" }}>
-                {[1, Math.round(daysInMonth * 0.25), Math.round(daysInMonth * 0.5), Math.round(daysInMonth * 0.75), daysInMonth].map(d => (
-                    <span key={d} style={{ fontSize: 9, color: "var(--color-subtle)", fontWeight: 600 }}>{d}</span>
+            <div style={{ width: series.length > 16 ? W : "100%", display: "flex", justifyContent: "space-between", marginTop: 6, padding: "0 2px" }}>
+                {series.filter((_, index) => index === 0 || index === series.length - 1 || index % Math.ceil(series.length / 5) === 0).map(point => (
+                    <span key={point.key} style={{ fontSize: 9, color: "var(--color-subtle)", fontWeight: 600 }}>{point.label}</span>
                 ))}
             </div>
         </>
@@ -353,7 +353,7 @@ const LineChart = ({ days, dailyExpense, maxDaily, avgPerDay, daysInMonth, perio
  * HEATMAP CALENDAR — GitHub-contribution-style
  * Shows spending intensity per day, color-graded
  * ═══════════════════════════════════════════════════════════════ */
-const Heatmap = ({ dailyExpense, daysInMonth, maxDaily, firstDayOfWeek, periodLabel, avgPerDay }) => {
+const Heatmap = ({ dailyExpense, daysInMonth, firstDayOfWeek, periodLabel, avgPerDay }) => {
     if (daysInMonth === 0) return null;
     const cells = Array.from({ length: daysInMonth }, (_, i) => i + 1);
     const weeks = [];
@@ -441,7 +441,7 @@ const LaporanView = ({ transactions: allTransactions = [], accounts = [], budget
     const MONTHS = MONTHS_LOCALIZED[lang] || MONTHS_LOCALIZED.id;
 
     const now = new Date();
-    const [scope, setScope] = useState({ scope: "household" });
+    const [scope, setScope] = useReportScope();
     const [activeTab, setActiveTab] = useState("ringkasan");
     const [itemRankMode, setItemRankMode] = useState("repeated");
     const transactions = useMemo(() => scopeFilterTx(allTransactions, accounts, scope), [allTransactions, accounts, scope]);
@@ -450,10 +450,11 @@ const LaporanView = ({ transactions: allTransactions = [], accounts = [], budget
     const [customMonth, setCustomMonth] = useState(String(now.getMonth() + 1).padStart(2, "0"));
     const [useCustom, setUseCustom] = useState(false);
     const [dailyChartType, setDailyChartType] = useState("line");
-    const [breakdownChartType, setBreakdownChartType] = useState("donut");
+    const [breakdownChartType, setBreakdownChartType] = useState("bar");
+    const [compareCategoryMembers, setCompareCategoryMembers] = useState(false);
 
     /* Derive active filter year/month from quick period or custom */
-    const { filterYear, filterMonth } = useMemo(() => {
+    const { filterYear, filterMonth } = (() => {
         if (useCustom) return { filterYear: customYear, filterMonth: customMonth };
         switch (quickPeriod) {
             case "thisMonth":
@@ -469,7 +470,7 @@ const LaporanView = ({ transactions: allTransactions = [], accounts = [], budget
             default:
                 return { filterYear: "", filterMonth: "" };
         }
-    }, [quickPeriod, useCustom, customYear, customMonth]);
+    })();
 
     const years = [...new Set(transactions.map(tx => tx.date?.slice(0, 4)).filter(Boolean))].sort().reverse();
 
@@ -480,7 +481,11 @@ const LaporanView = ({ transactions: allTransactions = [], accounts = [], budget
     });
 
     /* Previous period for comparison */
-    const prevPeriodTxs = useMemo(() => {
+    const isCurrentSelectedMonth = filterYear === String(now.getFullYear()) && filterMonth === String(now.getMonth() + 1).padStart(2, "0");
+    const previousMonthDay = filterMonth
+        ? Math.min(now.getDate(), new Date(parseInt(filterYear, 10), parseInt(filterMonth, 10) - 1, 0).getDate())
+        : null;
+    const prevPeriodTxs = (() => {
         if (!filterYear) return [];
         let py = parseInt(filterYear), pm = filterMonth ? parseInt(filterMonth) : 0;
         if (filterMonth) {
@@ -493,9 +498,13 @@ const LaporanView = ({ transactions: allTransactions = [], accounts = [], budget
         return transactions.filter(tx => {
             if (tx.date?.slice(0, 4) !== pyStr) return false;
             if (pmStr && tx.date?.slice(5, 7) !== pmStr) return false;
+            if (isCurrentSelectedMonth && pmStr && now.getDate() < new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()) {
+                const day = parseInt(tx.date?.slice(8, 10), 10);
+                if (day > previousMonthDay) return false;
+            }
             return true;
         });
-    }, [transactions, filterYear, filterMonth]);
+    })();
 
     const isScoped = scope && scope.scope !== "household";
     const scopedAccountNames = useMemo(() => {
@@ -515,8 +524,9 @@ const LaporanView = ({ transactions: allTransactions = [], accounts = [], budget
         (tx.type === "income" && tx.category !== "Piutang" && (!isScoped || scopedAccountNames.has(tx.account_name))) || isScopeTransferIn(tx);
     const isScopePiutangOffset = (tx) =>
         tx.type === "income" && tx.category === "Piutang" && (!isScoped || scopedAccountNames.has(tx.account_name));
-    const isScopeExpense = (tx) =>
-        tx.type === "expense" && (!isScoped || scopedAccountNames.has(tx.account_name));
+    const isScopeExpense = useCallback((tx) =>
+        tx.type === "expense" && (!isScoped || scopedAccountNames.has(tx.account_name)),
+    [isScoped, scopedAccountNames]);
 
     const income = filtered.filter(isScopeIncome).reduce((a, tx) => a + tx.amount, 0);
     const piutangOffset = filtered.filter(isScopePiutangOffset).reduce((a, tx) => a + tx.amount, 0);
@@ -532,14 +542,26 @@ const LaporanView = ({ transactions: allTransactions = [], accounts = [], budget
     const prevTransferOut = prevPeriodTxs.filter(isScopeTransferOut).reduce((a, tx) => a + tx.amount, 0);
     const prevNet = prevIncome - prevExpense - prevTransferOut;
 
-    const pctDelta = (cur, prev) => {
-        if (!prev) return null;
-        const v = Math.round(((cur - prev) / Math.abs(prev)) * 100);
-        return v;
+    const amountDelta = (cur, prev) => {
+        if (!filterYear) return null;
+        const delta = cur - prev;
+        return delta === 0 ? null : `${delta > 0 ? "+" : "−"}${fmtRp(Math.abs(delta))}`;
     };
-    const incomeDelta = pctDelta(income, prevIncome);
-    const expenseDelta = pctDelta(expense, prevExpense);
-    const netDelta = pctDelta(net, prevNet);
+    const incomeDelta = amountDelta(income, prevIncome);
+    const expenseDelta = amountDelta(expense, prevExpense);
+    const netDelta = amountDelta(net, prevNet);
+    const comparisonLabel = (() => {
+        if (!filterYear) return "";
+        const py = parseInt(filterYear, 10) - (filterMonth === "01" ? 1 : 0);
+        if (!filterMonth) return `${py}`;
+        const pm = parseInt(filterMonth, 10) === 1 ? 12 : parseInt(filterMonth, 10) - 1;
+        const previousLabel = `${MONTHS[pm - 1]?.l || ""} ${parseInt(filterMonth, 10) === 1 ? py : filterYear}`;
+        if (isCurrentSelectedMonth && now.getDate() < new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()) {
+            const currentLabel = `${MONTHS[parseInt(filterMonth, 10) - 1]?.l || ""} ${filterYear}`;
+            return `1–${now.getDate()} ${currentLabel} vs 1–${previousMonthDay} ${previousLabel}`;
+        }
+        return previousLabel;
+    })();
 
     const daysInMonth = filterYear && filterMonth
         ? new Date(parseInt(filterYear), parseInt(filterMonth), 0).getDate()
@@ -554,31 +576,118 @@ const LaporanView = ({ transactions: allTransactions = [], accounts = [], budget
     const firstDayOfWeek = filterYear && filterMonth
         ? new Date(parseInt(filterYear), parseInt(filterMonth) - 1, 1).getDay()
         : 0;
-    const avgPerDay = daysInMonth > 0 ? Math.round(expense / daysInMonth) : 0;
-
-    const dailyExpenseMap = {};
-    filtered.filter(tx => tx.type === "expense").forEach(tx => {
-        const day = parseInt(tx.date?.slice(8, 10));
-        if (!isNaN(day)) dailyExpenseMap[day] = (dailyExpenseMap[day] || 0) + tx.amount;
+    const expenseRows = filtered.filter(isScopeExpense);
+    const dailyTotalsByDate = {};
+    expenseRows.forEach((tx) => {
+        const date = tx.date?.slice(0, 10);
+        if (date) dailyTotalsByDate[date] = (dailyTotalsByDate[date] || 0) + tx.amount;
     });
-    const maxDaily = Math.max(...Object.values(dailyExpenseMap), 1);
-    const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+    const activeDates = Object.keys(dailyTotalsByDate).sort();
+    const dailyExpenseMap = {};
+    activeDates.forEach((date) => {
+        const day = parseInt(date.slice(8, 10), 10);
+        dailyExpenseMap[day] = (dailyExpenseMap[day] || 0) + dailyTotalsByDate[date];
+    });
+
+    const periodDays = filterMonth
+        ? (isCurrentMonth ? currentDay : daysInMonth)
+        : filterYear
+            ? (filterYear === String(now.getFullYear())
+                ? Math.floor((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(now.getFullYear(), 0, 1)) / 86_400_000) + 1
+                : ((parseInt(filterYear, 10) % 4 === 0 && (parseInt(filterYear, 10) % 100 !== 0 || parseInt(filterYear, 10) % 400 === 0)) ? 366 : 365))
+            : activeDates.length > 0
+                ? Math.floor((new Date(`${activeDates[activeDates.length - 1]}T00:00:00Z`) - new Date(`${activeDates[0]}T00:00:00Z`)) / 86_400_000) + 1
+                : 0;
+    const avgPerDay = periodDays > 0 ? Math.round(expense / periodDays) : 0;
+
+    const monthTotals = new Map();
+    activeDates.forEach((date) => {
+        const monthKey = date.slice(0, 7);
+        monthTotals.set(monthKey, (monthTotals.get(monthKey) || 0) + dailyTotalsByDate[date]);
+    });
+    const chartDayCount = isCurrentMonth ? currentDay : daysInMonth;
+    const chartSeries = filterMonth
+        ? Array.from({ length: chartDayCount }, (_, index) => {
+            const day = index + 1;
+            const monthKey = `${filterYear}-${filterMonth}`;
+            const date = `${monthKey}-${String(day).padStart(2, "0")}`;
+            return { key: date, label: String(day), fullLabel: new Date(`${date}T00:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }), value: dailyExpenseMap[day] || 0 };
+        })
+        : (() => {
+            const monthKeys = filterYear
+                ? Array.from({ length: filterYear === String(now.getFullYear()) ? now.getMonth() + 1 : 12 }, (_, index) => `${filterYear}-${String(index + 1).padStart(2, "0")}`)
+                : (() => {
+                    if (activeDates.length === 0) return [];
+                    const [startYear, startMonth] = activeDates[0].slice(0, 7).split("-").map(Number);
+                    const [endYear, endMonth] = activeDates[activeDates.length - 1].slice(0, 7).split("-").map(Number);
+                    const keys = [];
+                    for (let cursor = new Date(startYear, startMonth - 1, 1); cursor <= new Date(endYear, endMonth - 1, 1); cursor.setMonth(cursor.getMonth() + 1)) {
+                        keys.push(`${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}`);
+                    }
+                    return keys;
+                })();
+            return monthKeys.map((key) => {
+                const [year, month] = key.split("-").map(Number);
+                const date = new Date(year, month - 1, 1);
+                return {
+                    key,
+                    label: filterYear ? date.toLocaleString("id-ID", { month: "short" }) : date.toLocaleString("id-ID", { month: "short", year: "2-digit" }),
+                    fullLabel: date.toLocaleString("id-ID", { month: "long", year: "numeric" }),
+                    value: monthTotals.get(key) || 0,
+                };
+            });
+        })();
+    const chartAverage = chartSeries.length > 0
+        ? Math.round(chartSeries.reduce((sum, point) => sum + point.value, 0) / chartSeries.length)
+        : 0;
+    const chartMax = Math.max(...chartSeries.map((point) => point.value), 1);
+    const isDailyChart = !!filterMonth;
 
     /* Biggest day */
     let biggestDay = null, biggestVal = 0;
-    Object.entries(dailyExpenseMap).forEach(([d, v]) => { if (v > biggestVal) { biggestDay = d; biggestVal = v; } });
+    Object.entries(dailyTotalsByDate).forEach(([date, value]) => {
+        if (value > biggestVal) { biggestDay = date; biggestVal = value; }
+    });
 
     const catTotals = {};
     filtered.filter(tx => tx.type === "expense" && tx.category && tx.category !== "Piutang").forEach(tx => {
         catTotals[tx.category] = (catTotals[tx.category] || 0) + tx.amount;
     });
     const sortedCats = Object.entries(catTotals).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    const breakdownCats = sortedCats.length > 10
+        ? [...sortedCats.slice(0, 9), ["Lainnya", sortedCats.slice(9).reduce((sum, [, amount]) => sum + amount, 0)]]
+        : sortedCats;
+
+    const ownerByAccount = new Map((accounts || []).map((account) => [account.name, account.owner?.display_name || "Bersama"]));
+    const memberCategoryTotals = new Map();
+    const memberNames = [...new Set((accounts || []).map((account) => account.owner?.display_name).filter(Boolean))];
+    const hasSharedAccounts = (accounts || []).some((account) => !account.owner?.display_name);
+    const comparisonOwners = [...memberNames, ...(hasSharedAccounts ? ["Bersama"] : [])];
+    allTransactions.forEach((tx) => {
+        if (tx.type !== "expense" || !tx.category || tx.category === "Piutang") return;
+        if (filterYear && tx.date?.slice(0, 4) !== filterYear) return;
+        if (filterMonth && tx.date?.slice(5, 7) !== filterMonth) return;
+        const owner = ownerByAccount.get(tx.account_name) || "Bersama";
+        const ownerTotals = memberCategoryTotals.get(owner) || new Map();
+        ownerTotals.set(tx.category, (ownerTotals.get(tx.category) || 0) + tx.amount);
+        memberCategoryTotals.set(owner, ownerTotals);
+    });
+    const compareCategories = [...new Set([...memberCategoryTotals.values()].flatMap((totals) => [...totals.keys()]))]
+        .map((category) => ({
+            category,
+            total: comparisonOwners.reduce((sum, owner) => sum + (memberCategoryTotals.get(owner)?.get(category) || 0), 0),
+            values: comparisonOwners.map((owner) => memberCategoryTotals.get(owner)?.get(category) || 0),
+        }))
+        .sort((a, b) => b.total - a.total)
+        .slice(0, 10);
+    const maxMemberCategoryAmount = Math.max(...compareCategories.flatMap(({ values }) => values), 1);
+    const hasMemberComparison = comparisonOwners.length > 1;
 
     const monthLabel = filterMonth ? MONTHS.find(m => m.v === filterMonth)?.l : "";
     const periodLabel = monthLabel && filterYear ? `${monthLabel} ${filterYear}` : filterYear || "Sepanjang masa";
 
-    const activeDaysCount = Object.keys(dailyExpenseMap).length;
-    const activityRate = daysInMonth > 0 ? Math.round((activeDaysCount / daysInMonth) * 100) : 0;
+    const activeDaysCount = activeDates.length;
+    const activityRate = periodDays > 0 ? Math.round((activeDaysCount / periodDays) * 100) : 0;
 
     const showHeatmap = !!filterMonth && daysInMonth > 0;
 
@@ -722,7 +831,7 @@ const LaporanView = ({ transactions: allTransactions = [], accounts = [], budget
             foodTotal, foodCount: foodRows.length, byKind,
             byOwner, byBeneficiary,
         };
-    }, [filtered, accounts, isScoped, scopedAccountNames]);
+    }, [filtered, accounts, isScopeExpense]);
 
     return (
         <>
@@ -847,7 +956,7 @@ const LaporanView = ({ transactions: allTransactions = [], accounts = [], budget
                                         filename: `keluarga-berkembang-laporan-${slug}.xlsx`,
                                         periodLabel,
                                         scopeLabel,
-                                        summary: { income: totalIncome, expense: totalExpense, net },
+                                        summary: { income, expense, net },
                                         budgetMap,
                                         accounts,
                                     });
@@ -969,8 +1078,9 @@ const LaporanView = ({ transactions: allTransactions = [], accounts = [], budget
                                 <KpiCard
                                     label="Pemasukan"
                                     value={fmtRp(income)}
-                                    delta={incomeDelta !== null ? `${incomeDelta >= 0 ? "+" : ""}${incomeDelta}%` : null}
-                                    deltaGood={incomeDelta !== null && incomeDelta >= 0}
+                                    delta={incomeDelta}
+                                    deltaGood={incomeDelta !== null && !incomeDelta.startsWith("−")}
+                                    comparisonLabel={comparisonLabel}
                                     icon="📈"
                                     accent="var(--color-primary)"
                                 />
@@ -978,8 +1088,9 @@ const LaporanView = ({ transactions: allTransactions = [], accounts = [], budget
                                 <KpiCard
                                     label="Pengeluaran"
                                     value={fmtRp(expense)}
-                                    delta={expenseDelta !== null ? `${expenseDelta >= 0 ? "+" : ""}${expenseDelta}%` : null}
-                                    deltaGood={expenseDelta !== null && expenseDelta < 0}
+                                    delta={expenseDelta}
+                                    deltaGood={expenseDelta !== null && expenseDelta.startsWith("−")}
+                                    comparisonLabel={comparisonLabel}
                                     icon="📉"
                                     accent="var(--color-expense)"
                                 />
@@ -987,8 +1098,9 @@ const LaporanView = ({ transactions: allTransactions = [], accounts = [], budget
                                 <KpiCard
                                     label={isOngoingMonth ? "Sisa Kas Bulan Ini" : "Saldo Bersih"}
                                     value={`${net >= 0 ? "+" : "−"}${fmtRp(Math.abs(net))}`}
-                                    delta={netDelta !== null ? `${netDelta >= 0 ? "+" : ""}${netDelta}%` : null}
-                                    deltaGood={netDelta !== null && netDelta >= 0}
+                                    delta={netDelta}
+                                    deltaGood={netDelta !== null && !netDelta.startsWith("−")}
+                                    comparisonLabel={comparisonLabel}
                                     icon={net >= 0 ? "💚" : "🔴"}
                                     accent={net >= 0 ? "var(--color-primary)" : "var(--color-expense)"}
                                 />
@@ -1057,8 +1169,8 @@ const LaporanView = ({ transactions: allTransactions = [], accounts = [], budget
                     <div className="lap-stats" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: 14 }}>
                         {[
                             { l: "Rata/hari", v: fmtRp(avgPerDay), i: "📊", c: "var(--color-primary)" },
-                            { l: "Hari tertinggi", v: biggestDay ? `Hari ke-${biggestDay}` : "—", sub: biggestDay ? fmtRp(biggestVal) : "", i: "🔥", c: "var(--color-expense)" },
-                            { l: "Aktivitas", v: `${activityRate}%`, sub: `${activeDaysCount} dari ${daysInMonth} hari`, i: "⚡", c: "var(--color-amber)" },
+                            { l: isDailyChart ? "Hari tertinggi" : "Pengeluaran tertinggi", v: biggestDay ? (isDailyChart ? `Hari ke-${parseInt(biggestDay.slice(8, 10), 10)}` : new Date(`${biggestDay}T00:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short" })) : "—", sub: biggestDay ? fmtRp(biggestVal) : "", i: "🔥", c: "var(--color-expense)" },
+                            { l: "Aktivitas", v: `${activityRate}%`, sub: `${activeDaysCount} dari ${periodDays} hari`, i: "⚡", c: "var(--color-amber)" },
                             { l: "Transaksi", v: filtered.length, sub: `${filtered.filter(tx => tx.type === "expense").length} expense`, i: "💳", c: "var(--color-transfer)" },
                         ].map((s, i) => (
                             <div key={i} style={{ ...glassCard, padding: "16px 18px", borderRadius: 16 }}>
@@ -1081,11 +1193,11 @@ const LaporanView = ({ transactions: allTransactions = [], accounts = [], budget
                     <div className="lap-daily" style={{ ...glassCard, padding: "22px 24px", borderRadius: 20 }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 14, gap: 12, flexWrap: "wrap" }}>
                             <div>
-                                <div style={eyebrow}>TREND HARIAN</div>
-                                <h3 style={{ fontSize: 15, fontWeight: 800, color: "var(--color-text)", marginTop: 6, letterSpacing: "-.02em", margin: "6px 0 0" }}>Pengeluaran per Hari</h3>
+                                <div style={eyebrow}>{isDailyChart ? "TREND HARIAN" : "TREND BULANAN"}</div>
+                                <h3 style={{ fontSize: 15, fontWeight: 800, color: "var(--color-text)", marginTop: 6, letterSpacing: "-.02em", margin: "6px 0 0" }}>Pengeluaran per {isDailyChart ? "Hari" : "Bulan"}</h3>
                                 <p style={{ fontSize: 11, color: "var(--color-subtle)", marginTop: 4 }}>
-                                    {avgPerDay > 0 ? <>avg <span className="mono num-tight" style={{ color: "var(--color-text)", fontWeight: 700 }}>{fmtRp(avgPerDay)}</span></> : "belum ada data"}
-                                    {expense > 0 && <> · maks <span className="mono num-tight" style={{ color: "var(--color-expense)", fontWeight: 700 }}>{fmtRp(maxDaily)}</span></>}
+                                    {chartAverage > 0 ? <>rata-rata / {isDailyChart ? "hari" : "bulan"} <span className="mono num-tight" style={{ color: "var(--color-text)", fontWeight: 700 }}>{fmtRp(chartAverage)}</span></> : "belum ada data"}
+                                    {expense > 0 && <> · puncak <span className="mono num-tight" style={{ color: "var(--color-expense)", fontWeight: 700 }}>{fmtRp(chartMax)}</span></>}
                                 </p>
                             </div>
                             <ChartToggle
@@ -1104,14 +1216,15 @@ const LaporanView = ({ transactions: allTransactions = [], accounts = [], budget
                                 {t("rep.noExpense")}
                             </div>
                         ) : dailyChartType === "bar" ? (
-                            <>
+                            <div style={{ overflowX: chartSeries.length > 16 ? "auto" : "visible" }}>
+                                <div style={{ width: chartSeries.length > 16 ? Math.max(560, chartSeries.length * 28) : "100%" }}>
                                 <div style={{ position: "relative", height: 170, marginBottom: 8 }}>
                                     {[75, 50, 25].map(p => (
                                         <div key={p} style={{ position: "absolute", bottom: `${p}%`, left: 0, right: 0, borderTop: "1px dashed var(--color-border-soft)", zIndex: 0 }} />
                                     ))}
                                     <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, borderTop: "1px solid var(--color-border)", zIndex: 0 }} />
-                                    {avgPerDay > 0 && maxDaily > 1 && (() => {
-                                        const p = Math.min(95, Math.round((avgPerDay / maxDaily) * 100));
+                                    {chartAverage > 0 && chartMax > 1 && (() => {
+                                        const p = Math.min(95, Math.round((chartAverage / chartMax) * 100));
                                         return (
                                             <div style={{ position: "absolute", bottom: `${p}%`, left: 0, right: 0, borderTop: "1px dashed var(--color-amber)", zIndex: 2 }}>
                                                 <span style={{ position: "absolute", right: 4, top: -16, fontSize: 9, color: "var(--color-amber)", fontWeight: 800, background: "var(--glass-1)", backdropFilter: "var(--glass-blur-sm)", padding: "2px 6px", borderRadius: 4, border: "1px solid var(--glass-border)" }}>avg</span>
@@ -1119,19 +1232,19 @@ const LaporanView = ({ transactions: allTransactions = [], accounts = [], budget
                                         );
                                     })()}
                                     <div style={{ position: "absolute", inset: 0, display: "flex", gap: 2, alignItems: "flex-end", zIndex: 1 }}>
-                                        {days.map(day => {
-                                            const val = dailyExpenseMap[day] || 0;
-                                            const hPct = val > 0 ? Math.max(2, Math.round((val / maxDaily) * 100)) : 0;
-                                            const isHigh = val >= maxDaily * 0.7;
-                                            const isMed = val >= maxDaily * 0.4;
+                                        {chartSeries.map(point => {
+                                            const val = point.value;
+                                            const hPct = val > 0 ? Math.max(2, Math.round((val / chartMax) * 100)) : 0;
+                                            const isHigh = val >= chartMax * 0.7;
+                                            const isMed = val >= chartMax * 0.4;
                                             const bg = val === 0
                                                 ? "var(--color-border-soft)"
                                                 : isHigh ? "linear-gradient(to top,#e04f4f,#ff716c)"
                                                     : isMed ? "linear-gradient(to top,#d97706,#f59e0b)"
                                                         : "linear-gradient(to top,var(--color-primary-deep),var(--color-primary))";
                                             return (
-                                                <div key={day}
-                                                    title={val > 0 ? `${day} ${periodLabel}: ${fmtRp(val)}` : `${day}: tidak ada pengeluaran`}
+                                                <div key={point.key}
+                                                    title={val > 0 ? `${point.fullLabel} ${periodLabel}: ${fmtRp(val)}` : `${point.fullLabel}: tidak ada pengeluaran`}
                                                     style={{ flex: 1, minWidth: 4, height: val === 0 ? 2 : `${hPct}%`, borderRadius: "3px 3px 0 0", background: bg, opacity: val === 0 ? 0.25 : 1, transition: "height .5s ease", cursor: "default", alignSelf: "flex-end", boxShadow: val > 0 ? "0 0 8px var(--color-primary-soft)" : "none" }}
                                                 />
                                             );
@@ -1139,8 +1252,8 @@ const LaporanView = ({ transactions: allTransactions = [], accounts = [], budget
                                     </div>
                                 </div>
                                 <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12, padding: "0 2px" }}>
-                                    {[1, Math.round(daysInMonth * 0.25), Math.round(daysInMonth * 0.5), Math.round(daysInMonth * 0.75), daysInMonth].map(d => (
-                                        <span key={d} style={{ fontSize: 9, color: "var(--color-subtle)", fontWeight: 600 }}>{d}</span>
+                                    {chartSeries.filter((_, index) => index === 0 || index === chartSeries.length - 1 || index % Math.ceil(chartSeries.length / 5) === 0).map(point => (
+                                        <span key={point.key} style={{ fontSize: 9, color: "var(--color-subtle)", fontWeight: 600 }}>{point.label}</span>
                                     ))}
                                 </div>
                                 <div style={{ display: "flex", gap: 12, flexWrap: "wrap", paddingTop: 10, borderTop: "1px solid var(--color-border-soft)" }}>
@@ -1155,16 +1268,17 @@ const LaporanView = ({ transactions: allTransactions = [], accounts = [], budget
                                         </div>
                                     ))}
                                 </div>
-                            </>
+                                </div>
+                            </div>
                         ) : (
-                            <LineChart
-                                days={days}
-                                dailyExpense={dailyExpenseMap}
-                                maxDaily={maxDaily}
-                                avgPerDay={avgPerDay}
-                                daysInMonth={daysInMonth}
-                                periodLabel={periodLabel}
-                            />
+                            <div style={{ overflowX: chartSeries.length > 16 ? "auto" : "visible" }}>
+                                <LineChart
+                                    series={chartSeries}
+                                    maxValue={chartMax}
+                                    averageValue={chartAverage}
+                                    periodLabel={periodLabel}
+                                />
+                            </div>
                         )}
                     </div>
 
@@ -1181,7 +1295,6 @@ const LaporanView = ({ transactions: allTransactions = [], accounts = [], budget
                             <Heatmap
                                 dailyExpense={dailyExpenseMap}
                                 daysInMonth={daysInMonth}
-                                maxDaily={maxDaily}
                                 firstDayOfWeek={firstDayOfWeek}
                                 periodLabel={periodLabel}
                                 avgPerDay={avgPerDay}
@@ -1202,14 +1315,25 @@ const LaporanView = ({ transactions: allTransactions = [], accounts = [], budget
                                 <h3 style={{ fontSize: 15, fontWeight: 800, color: "var(--color-text)", marginTop: 6, letterSpacing: "-.02em", margin: "6px 0 0" }}>Breakdown Kategori</h3>
                                 <p style={{ fontSize: 11, color: "var(--color-subtle)", marginTop: 4 }}>{sortedCats.length} kategori aktif</p>
                             </div>
-                            <ChartToggle
-                                value={breakdownChartType}
-                                options={[
-                                    { v: "donut", icon: "◎", l: "Donut" },
-                                    { v: "bar", icon: "≡", l: "Bar" },
-                                ]}
-                                onChange={setBreakdownChartType}
-                            />
+                            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                                {hasMemberComparison && (
+                                    <button type="button" onClick={() => setCompareCategoryMembers((active) => !active)}
+                                        aria-pressed={compareCategoryMembers}
+                                        style={{ minHeight: 36, padding: "6px 11px", borderRadius: 999, border: "1px solid var(--glass-border)", background: compareCategoryMembers ? "var(--color-primary-soft)" : "var(--glass-1)", color: compareCategoryMembers ? "var(--color-primary)" : "var(--color-muted)", fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
+                                        {compareCategoryMembers ? "✓ Banding anggota" : "Banding anggota"}
+                                    </button>
+                                )}
+                                {!compareCategoryMembers && (
+                                    <ChartToggle
+                                        value={breakdownChartType}
+                                        options={[
+                                            { v: "donut", icon: "◎", l: "Donut" },
+                                            { v: "bar", icon: "≡", l: "Bar" },
+                                        ]}
+                                        onChange={setBreakdownChartType}
+                                    />
+                                )}
+                            </div>
                         </div>
 
                         {sortedCats.length === 0 ? (
@@ -1217,11 +1341,45 @@ const LaporanView = ({ transactions: allTransactions = [], accounts = [], budget
                                 <div style={{ fontSize: 32, opacity: .4 }}>🏷️</div>
                                 {t("rep.noExpense")}
                             </div>
+                        ) : compareCategoryMembers ? (
+                            <div>
+                                <p style={{ fontSize: 11, color: "var(--color-subtle)", margin: "0 0 12px" }}>Pengeluaran menurut pemilik rekening · {periodLabel}</p>
+                                <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
+                                    {comparisonOwners.map((owner, index) => (
+                                        <span key={owner} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 10, color: "var(--color-muted)", fontWeight: 700 }}>
+                                            <span style={{ width: 9, height: 9, borderRadius: 99, background: CAT_COLORS[index % CAT_COLORS.length] }} />{owner}
+                                        </span>
+                                    ))}
+                                </div>
+                                {compareCategories.map(({ category, total, values }, categoryIndex) => (
+                                    <div key={category} style={{ padding: "10px 0", borderTop: categoryIndex === 0 ? "1px solid var(--color-border-soft)" : "none", borderBottom: "1px solid var(--color-border-soft)" }}>
+                                        <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginBottom: 8, alignItems: "center" }}>
+                                            <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12, color: "var(--color-text)", fontWeight: 700 }}>{category}</span>
+                                            <span className="mono num-tight" style={{ flexShrink: 0, fontSize: 11, color: "var(--color-muted)", fontWeight: 700 }}>{fmtRp(total)}</span>
+                                        </div>
+                                        <div style={{ display: "grid", gap: 6 }}>
+                                            {comparisonOwners.map((owner, ownerIndex) => {
+                                                const amount = values[ownerIndex];
+                                                const width = Math.max(amount > 0 ? 2 : 0, (amount / maxMemberCategoryAmount) * 100);
+                                                return (
+                                                    <div key={owner} style={{ display: "grid", gridTemplateColumns: "minmax(62px, 86px) minmax(24px, 1fr) auto", alignItems: "center", gap: 8 }}>
+                                                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 10, color: "var(--color-subtle)", fontWeight: 600 }}>{owner}</span>
+                                                        <div style={{ height: 6, borderRadius: 99, background: "var(--bg-sunk)", overflow: "hidden" }}>
+                                                            <div style={{ height: "100%", width: `${width}%`, borderRadius: 99, background: CAT_COLORS[ownerIndex % CAT_COLORS.length] }} />
+                                                        </div>
+                                                        <span className="mono num-tight" style={{ minWidth: 64, textAlign: "right", fontSize: 10, color: "var(--color-muted)", fontWeight: 600 }}>{fmtRp(amount)}</span>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
                         ) : breakdownChartType === "donut" ? (
-                            <DonutChart segments={sortedCats.slice(0, 10)} total={expense} />
+                            <DonutChart segments={breakdownCats} total={expense} />
                         ) : (
                             <div>
-                                {sortedCats.slice(0, 10).map(([cat, amt], i) => {
+                                {breakdownCats.map(([cat, amt], i) => {
                                     const pct = expense > 0 ? Math.round((amt / expense) * 100) : 0;
                                     const c = CAT_COLORS[i % CAT_COLORS.length];
                                     return (

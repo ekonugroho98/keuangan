@@ -40,6 +40,21 @@ export default function ScopeSwitcher({ value, onChange, showAccounts = true }) 
     if (members.length <= 1) return null;
 
     const isAccountScope = value.scope === "account";
+    const memberNames = new Set(members.map((member) => member.display_name));
+    const accountGroups = [
+        ...members.map((member) => ({
+            label: member.display_name,
+            accounts: accounts.filter((account) => account.owner?.display_name === member.display_name),
+        })),
+        {
+            label: "Bersama",
+            accounts: accounts.filter((account) => !account.owner?.display_name),
+        },
+        ...[...new Set(accounts.map((account) => account.owner?.display_name).filter((name) => name && !memberNames.has(name)))].map((name) => ({
+            label: name,
+            accounts: accounts.filter((account) => account.owner?.display_name === name),
+        })),
+    ].filter((group) => group.accounts.length > 0);
 
     return (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
@@ -59,14 +74,19 @@ export default function ScopeSwitcher({ value, onChange, showAccounts = true }) 
             {showAccounts && accounts.length > 0 && (
                 <select
                     value={isAccountScope ? value.account ?? "" : ""}
+                    aria-label="Filter laporan per rekening"
                     onChange={(e) => {
                         if (e.target.value) onChange({ scope: "account", account: e.target.value });
                     }}
                     style={{ ...selectStyle, color: isAccountScope ? "var(--color-primary)" : "var(--color-muted)" }}
                 >
-                    <option value="" disabled>📂 Per akun...</option>
-                    {accounts.map((a) => (
-                        <option key={a.id} value={a.name}>{a.name}</option>
+                    <option value="" disabled>📂 Per rekening...</option>
+                    {accountGroups.map((group) => (
+                        <optgroup key={group.label} label={group.label}>
+                            {group.accounts.map((account) => (
+                                <option key={account.id} value={account.name}>{account.name}</option>
+                            ))}
+                        </optgroup>
                     ))}
                 </select>
             )}

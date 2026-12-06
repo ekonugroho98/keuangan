@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useLanguage } from "../../../i18n/LanguageContext";
 import ScopeSwitcher from "../../household/ScopeSwitcher";
+import { useReportScope } from "../../../hooks/useReportScope";
 
 /** Sama seperti LaporanView.jsx — filter client-side per scope sebelum perhitungan prediksi. */
 function scopeFilterTx(transactions, accounts, scope) {
@@ -31,7 +32,7 @@ const isSemanticFixed = (cat) => {
 
 const PrediksiView = ({ transactions: allTransactions, budgets, personalBudgets = [], accounts, embedded = false, externalScope = null }) => {
     const { t } = useLanguage();
-    const [internalScope, setInternalScope] = useState({ scope: "household" });
+    const [internalScope, setInternalScope] = useReportScope();
     const scope = externalScope || internalScope;
     const setScope = setInternalScope;
     const transactions = useMemo(() => scopeFilterTx(allTransactions, accounts, scope), [allTransactions, accounts, scope]);

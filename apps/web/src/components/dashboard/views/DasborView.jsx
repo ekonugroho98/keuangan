@@ -3,6 +3,7 @@ import { fmtRp, fmtDate } from "../../../utils/formatters";
 import { categoryColors } from "../../../constants/categories";
 import { useLanguage } from "../../../i18n/LanguageContext";
 import ScopeSwitcher from "../../household/ScopeSwitcher";
+import { useReportScope } from "../../../hooks/useReportScope";
 import FreeTierAdBanner from "../../ui/FreeTierAdBanner";
 import PromoRadarWidget from "../widgets/PromoRadarWidget";
 
@@ -256,7 +257,7 @@ const DasborView = ({
     sortedCats, setActiveMenu, setShowAddAccount, setShowAddTx, customCategories = []
 }) => {
     const { t } = useLanguage();
-    const [scope, setScope] = useState({ scope: "household" });
+    const [scope, setScope] = useReportScope();
 
     // Akun yang masuk scope aktif (household = semua, member = akun miliknya, account = satu akun).
     const displayAccounts = scope.scope === "member"
@@ -295,9 +296,16 @@ const DasborView = ({
     const now = new Date();
     const m = now.getMonth(), y = now.getFullYear();
     const lm = m === 0 ? 11 : m - 1, ly = m === 0 ? y - 1 : y;
+    const daysInMonth = new Date(y, m + 1, 0).getDate();
+    const todayDate = now.getDate();
 
     const txThis = scopedTransactions.filter(t => { const d = new Date(t.date); return d.getMonth() === m && d.getFullYear() === y; });
-    const txLast = scopedTransactions.filter(t => { const d = new Date(t.date); return d.getMonth() === lm && d.getFullYear() === ly; });
+    const previousMonthDays = new Date(ly, lm + 1, 0).getDate();
+    const comparisonDay = Math.min(todayDate, previousMonthDays);
+    const txLast = scopedTransactions.filter(t => {
+        const d = new Date(t.date);
+        return d.getMonth() === lm && d.getFullYear() === ly && (todayDate >= daysInMonth || d.getDate() <= comparisonDay);
+    });
 
     const thisIncome = txThis.filter(isScopeIncome).reduce((a, tx) => a + tx.amount, 0);
     const thisTransferIn = txThis.filter(isScopeTransferIn).reduce((a, tx) => a + tx.amount, 0);
@@ -309,21 +317,22 @@ const DasborView = ({
     const lastExpense = Math.max(0, txLast.filter(isScopeExpense).reduce((a, tx) => a + tx.amount, 0) - lastPiutangOffset);
     const lastTransferOut = txLast.filter(isScopeTransferOut).reduce((a, tx) => a + tx.amount, 0);
     const thisNet = thisIncome - thisExpense - thisTransferOut;
-    const daysInMonth = new Date(y, m + 1, 0).getDate();
-    const todayDate = now.getDate();
     const remainingDays = Math.max(0, daysInMonth - todayDate);
     const isMonthEnd = remainingDays <= 1;
     const safeDailyAllowance = remainingDays > 0 && thisNet > 0
         ? Math.floor(thisNet / remainingDays)
         : 0;
 
-    const pctChange = (cur, prev) => {
-        if (prev === 0 || cur === 0) return null;
-        const val = Math.round(((cur - prev) / prev) * 100);
-        return (val >= 0 ? "+" : "") + val + "%";
+    const amountChange = (cur, prev) => {
+        const delta = cur - prev;
+        if (delta === 0) return null;
+        return `${delta > 0 ? "+" : "−"}${fmtCompactRp(Math.abs(delta))}`;
     };
-    const incomePct = pctChange(thisIncome, lastIncome);
-    const expensePct = pctChange(thisExpense, lastExpense);
+    const incomeChange = amountChange(thisIncome, lastIncome);
+    const expenseChange = amountChange(thisExpense, lastExpense);
+    const currentMonthName = now.toLocaleString("id-ID", { month: "short" });
+    const previousMonthName = new Date(ly, lm, 1).toLocaleString("id-ID", { month: "short" });
+    const comparisonLabel = `1–${todayDate} ${currentMonthName} vs 1–${todayDate >= daysInMonth ? previousMonthDays : comparisonDay} ${previousMonthName}`;
     const thisSavingRate = thisIncome > 0 ? Math.max(0, Math.round((thisNet / thisIncome) * 100)) : 0;
     const thisExpenseRate = thisIncome > 0 ? Math.round((thisExpense / thisIncome) * 100) : 0;
 
@@ -516,7 +525,7 @@ const DasborView = ({
                             )}
                         </div>
                         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
-                            <div style={{ fontSize: 9, color: "var(--color-subtle)", fontWeight: 700, textTransform: "uppercase", letterSpacing: 1.8, marginBottom: 6 }}>Trend · 6 bulan</div>
+                            <div style={{ fontSize: 9, color: "var(--color-subtle)", fontWeight: 700, textTransform: "uppercase", letterSpacing: 1.8, marginBottom: 6 }}>Arus bersih · 6 bulan</div>
                             <MiniSpark values={sparkData} color="var(--color-primary)" width={220} height={54} />
                         </div>
                     </div>
@@ -626,13 +635,13 @@ const DasborView = ({
                 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                         <div style={eyebrow}>{t("dash.incomeMonth")}</div>
-                        {incomePct && <span className={incomePct.startsWith("+") ? "chip chip-mint" : "chip chip-red"} style={{ fontSize: 10 }}>{incomePct.startsWith("+") ? "↑" : "↓"} {incomePct}</span>}
+                        {incomeChange && <span className={incomeChange.startsWith("+") ? "chip chip-mint" : "chip chip-red"} style={{ fontSize: 10 }}>{incomeChange.startsWith("+") ? "↑" : "↓"} {incomeChange}</span>}
                     </div>
                     <div>
                         <div className="num-tight" style={{ fontSize: "clamp(26px, 2.6vw, 36px)", fontWeight: 900, color: "var(--color-text)", letterSpacing: "-.03em", lineHeight: 1 }}>{fmtRp(thisIncome)}</div>
                         <div style={{ fontSize: 11, color: "var(--color-subtle)", marginTop: 8, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                             <span style={{ width: 6, height: 6, borderRadius: 99, background: "var(--color-primary)" }} />
-                            Lalu: <span className="mono" style={{ fontWeight: 600 }}>{fmtRp(lastIncome)}</span>
+                            {comparisonLabel}: <span className="mono" style={{ fontWeight: 600 }}>{fmtRp(lastIncome)}</span>
                             {thisTransferIn > 0 && (
                                 <span style={{ color: "var(--color-primary)", fontWeight: 600 }}>· Transfer masuk {fmtRp(thisTransferIn)}</span>
                             )}
@@ -657,13 +666,13 @@ const DasborView = ({
                 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                         <div style={eyebrow}>{t("dash.expenseMonth")}</div>
-                        {expensePct && <span className={expensePct.startsWith("+") ? "chip chip-red" : "chip chip-mint"} style={{ fontSize: 10 }}>{expensePct.startsWith("+") ? "↑" : "↓"} {expensePct}</span>}
+                        {expenseChange && <span className={expenseChange.startsWith("+") ? "chip chip-red" : "chip chip-mint"} style={{ fontSize: 10 }}>{expenseChange.startsWith("+") ? "↑" : "↓"} {expenseChange}</span>}
                     </div>
                     <div>
                         <div className="num-tight" style={{ fontSize: "clamp(26px, 2.6vw, 36px)", fontWeight: 900, color: "var(--color-text)", letterSpacing: "-.03em", lineHeight: 1 }}>{fmtRp(thisExpense)}</div>
                         <div style={{ fontSize: 11, color: "var(--color-subtle)", marginTop: 8, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                             <span style={{ width: 6, height: 6, borderRadius: 99, background: "var(--color-expense)" }} />
-                            Lalu: <span className="mono" style={{ fontWeight: 600 }}>{fmtRp(lastExpense)}</span>
+                            {comparisonLabel}: <span className="mono" style={{ fontWeight: 600 }}>{fmtRp(lastExpense)}</span>
                             {thisTransferOut > 0 && (
                                 <span style={{ color: "var(--color-transfer)", fontWeight: 600 }}>· Transfer keluar {fmtRp(thisTransferOut)}</span>
                             )}
