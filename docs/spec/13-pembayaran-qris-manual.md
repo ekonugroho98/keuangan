@@ -1,6 +1,6 @@
 # 13 — Pembayaran Paket Kelola dengan QRIS Manual
 
-> **Status implementasi per 2026-12-19:** siap dirilis pada branch `feat/qris-qris-manual-checkout`, commit `77d8dfc`; produksi belum berubah. Penerapan migrasi dan deploy tertahan sampai tersedia backup terenkripsi yang diwajibkan prosedur repo. Nominal final Rp9.000 / Rp29.000 / Rp59.000 dikonfirmasi PARTIMAH pada 2026-12-19. Tidak menggunakan webhook atau mengaktifkan kembali Midtrans.
+> **Status implementasi per 2026-12-19:** migrasi dan deploy produksi selesai dari branch `feat/qris-qris-manual-checkout` (kode deploy pada commit `17619cc`). Sandaran yang dipakai adalah WAL-G aktif sesuai konfirmasi PARTIMAH; dump lokal tidak dibuat karena Docker daemon tidak tersedia. Nominal final Rp9.000 / Rp29.000 / Rp59.000 dikonfirmasi PARTIMAH pada 2026-12-19. Tidak menggunakan webhook atau mengaktifkan kembali Midtrans.
 
 ## 1. Alur pembeli
 
@@ -62,4 +62,6 @@ Landing page dan PaketView menjelaskan tiga langkah: daftar/masuk dengan email y
 
 Integration test dummy mencakup katalog, pengabaian nominal/durasi yang dikirim browser, status `menunggu_verifikasi`, approval, expiry 7 hari, perpanjangan 30 hari dari expiry aktif, tampilan plan lewat endpoint household, dan approval ulang tanpa menambah durasi. Test membutuhkan database lokal Supabase; jangan memakai data keluarga produksi.
 
-Migrasi, API, dan web dirilis dalam satu perubahan setelah preflight migrasi, backup, dan smoke test yang diizinkan. Layanan eksternal `api.keluargaberkembang.com/v1/orders` tidak diubah; pemeriksaan repo `karaya-api` tidak menemukan implementasi endpoint itu, sehingga jalur baru ada di `apps/api` repo ini.
+Produksi: migrasi 33 diterapkan; API `https://karaya-api-v1.vercel.app` dan web `https://keluargaberkembang.com` berstatus `READY`. Katalog live merespons harga Rp9.000 / Rp29.000 / Rp59.000. Akun tester `Keluarga Tester` belum mengonfirmasi email, jadi smoke test invoice produksi tidak dibuat; jangan gunakan akun itu sampai emailnya terkonfirmasi. Tidak ada pembayaran atau aktivasi berbayar yang dilakukan.
+
+Layanan eksternal `api.keluargaberkembang.com/v1/orders` tidak diubah; pemeriksaan repo `karaya-api` tidak menemukan implementasi endpoint itu, sehingga jalur baru ada di `apps/api` repo ini. Web produksi menggunakan alias Vercel API `karaya-api-v1.vercel.app`.
