@@ -4,7 +4,7 @@
 
 Jalur A QRIS manual berada di branch `feat/qris-qris-manual-checkout`. PARTIMAH mengonfirmasi harga final Rp9.000 / Rp29.000 / Rp59.000 pada 2026-12-19; implementasi memetakan paket lama Sachet 7 hari → Rp9.000, Hemat 30 hari → Rp29.000, dan Lengkap Keluarga 30 hari → Rp59.000. Harga berada di satu katalog `packages/shared/src/pricing.ts`; harga final dapat diubah di satu tempat. QRIS menggunakan tiga gambar yang diberikan pemilik tanpa mengubah isi.
 
-Implementasi menambah API order QRIS di `apps/api`, migrasi baru `00000000000033_manual_qris_orders.sql`, aktivasi Pro dan entitlements setelah persetujuan superadmin, serta riwayat order/paket di dashboard. Tidak ada webhook, gateway, atau kode Midtrans yang diaktifkan. Implementasi masih lokal: migrasi belum dijalankan ke produksi dan belum ada deploy.
+Implementasi menambah API order QRIS di `apps/api`, migrasi baru `00000000000033_manual_qris_orders.sql`, aktivasi Pro dan entitlements setelah persetujuan superadmin, serta riwayat order/paket di dashboard. Tidak ada webhook, gateway, atau kode Midtrans yang diaktifkan. Perubahan di-commit dan di-push ke branch fitur, tetapi migrasi/API/web belum dirilis ke produksi. Preflight mengonfirmasi hanya migrasi 33 yang tertinggal; penerapan dihentikan sebelum ada perubahan DB karena backup penuh yang diwajibkan repo belum bisa dibuat: `supabase db dump` memerlukan Docker daemon yang tidak tersedia, sedangkan `DATABASE_URL` produksi di Vercel ditandai secret dan CLI hanya mengunduh placeholder. Ulangi setelah jalur backup aman tersedia.
 
 **Verifikasi 2026-12-19** — source dicek dengan Node 22; build/test berat berjalan di workspace VPS terisolasi `karaya-keuangan-oauth-review` dan Postgres 17 dummy, bukan DB produksi:
 

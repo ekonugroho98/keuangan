@@ -1,6 +1,6 @@
 # 13 — Pembayaran Paket Kelola dengan QRIS Manual
 
-> **Status implementasi per 2026-12-19:** siap dirilis pada branch `feat/qris-qris-manual-checkout`; deploy dan penerapan migrasi produksi sedang dilakukan setelah otorisasi PARTIMAH. Nominal final Rp9.000 / Rp29.000 / Rp59.000 dikonfirmasi PARTIMAH pada 2026-12-19. Tidak menggunakan webhook atau mengaktifkan kembali Midtrans.
+> **Status implementasi per 2026-12-19:** siap dirilis pada branch `feat/qris-qris-manual-checkout`, commit `77d8dfc`; produksi belum berubah. Penerapan migrasi dan deploy tertahan sampai tersedia backup terenkripsi yang diwajibkan prosedur repo. Nominal final Rp9.000 / Rp29.000 / Rp59.000 dikonfirmasi PARTIMAH pada 2026-12-19. Tidak menggunakan webhook atau mengaktifkan kembali Midtrans.
 
 ## 1. Alur pembeli
 
