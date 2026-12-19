@@ -12,6 +12,8 @@ import type {
 import type { Actor } from '../auth/actor'
 import { requireJwtOnly } from '../auth/middleware'
 import { withActor, withUserClaims } from '../db/tx'
+import { requireSql } from '../db/client'
+import { mapDbError } from '../db/errors'
 import { env } from '../env'
 import { computeHouseholdPlanStatus, invalidateEntitlementsCache } from './entitlements'
 import { parseHouseholdFeatures } from './features'
@@ -90,6 +92,47 @@ export async function requireSuperadmin(actor: Actor): Promise<void> {
     throw ApiError.fromCode('forbidden', {
       message: 'Hanya Superadmin yang dapat mengakses halaman ini.',
     })
+  }
+}
+
+export async function listManualQrisOrders(actor: Actor) {
+  await requireSuperadmin(actor)
+  try {
+    const [row] = await requireSql()<{ result: unknown[] }[]>`
+      select public.list_manual_qris_orders_admin() as result
+    `
+    return row?.result ?? []
+  } catch (err) {
+    throw mapDbError(err)
+  }
+}
+
+export async function approveManualQrisOrder(actor: Actor, orderId: string, householdId: string) {
+  await requireSuperadmin(actor)
+  let result: Record<string, unknown>
+  try {
+    const [row] = await requireSql()<{ result: Record<string, unknown> }[]>`
+      select public.approve_manual_qris_order(${orderId}, ${householdId}, ${actor.userId}) as result
+    `
+    result = row!.result
+  } catch (err) {
+    throw mapDbError(err)
+  }
+  if (typeof result.household_id === 'string' && result.idempotent !== true) {
+    invalidateEntitlementsCache(result.household_id)
+  }
+  return result
+}
+
+export async function rejectManualQrisOrder(actor: Actor, orderId: string, reason?: string) {
+  await requireSuperadmin(actor)
+  try {
+    const [row] = await requireSql()<{ result: Record<string, unknown> }[]>`
+      select public.reject_manual_qris_order(${orderId}, ${actor.userId}, ${reason ?? null}) as result
+    `
+    return row!.result
+  } catch (err) {
+    throw mapDbError(err)
   }
 }
 

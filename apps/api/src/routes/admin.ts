@@ -6,6 +6,8 @@ import {
   AdminListHouseholdsQuerySchema,
   AdminProvisionWalletBodySchema,
   AdminUpdateHouseholdPlanBodySchema,
+  ApproveManualQrisOrderBodySchema,
+  RejectManualQrisOrderBodySchema,
   UuidSchema,
 } from '@karaya/shared/schemas'
 import * as admin from '../services/admin'
@@ -15,6 +17,49 @@ const OkAny = {
 }
 
 export const adminApp = new OpenAPIHono()
+
+adminApp.openapi(
+  createRoute({ method: 'get', path: '/v1/admin/manual-qris-orders', tags: ['admin', 'orders'], summary: 'Daftar order QRIS manual dan household yang cocok dengan email pembeli (Superadmin)', security: [{ bearerJwt: [] }], responses: OkAny }),
+  async (c) => c.json(await admin.listManualQrisOrders(c.get('actor'))),
+)
+
+adminApp.openapi(
+  createRoute({
+    method: 'post',
+    path: '/v1/admin/manual-qris-orders/{id}/approve',
+    tags: ['admin', 'orders'],
+    summary: 'Setujui pembayaran QRIS dan aktifkan paket secara idempotent (Superadmin)',
+    security: [{ bearerJwt: [] }],
+    request: {
+      params: z.object({ id: UuidSchema }),
+      body: { content: { 'application/json': { schema: ApproveManualQrisOrderBodySchema } } },
+    },
+    responses: OkAny,
+  }),
+  async (c) => {
+    const { id } = c.req.valid('param')
+    return c.json(await admin.approveManualQrisOrder(c.get('actor'), id, c.req.valid('json').household_id))
+  },
+)
+
+adminApp.openapi(
+  createRoute({
+    method: 'post',
+    path: '/v1/admin/manual-qris-orders/{id}/reject',
+    tags: ['admin', 'orders'],
+    summary: 'Tolak order QRIS manual (Superadmin)',
+    security: [{ bearerJwt: [] }],
+    request: {
+      params: z.object({ id: UuidSchema }),
+      body: { content: { 'application/json': { schema: RejectManualQrisOrderBodySchema } } },
+    },
+    responses: OkAny,
+  }),
+  async (c) => {
+    const { id } = c.req.valid('param')
+    return c.json(await admin.rejectManualQrisOrder(c.get('actor'), id, c.req.valid('json').reason))
+  },
+)
 
 adminApp.openapi(
   createRoute({

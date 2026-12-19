@@ -1,7 +1,34 @@
 # PROGRESS
 
-Fase aktif: F6-T1..T5 dan F6-T7 selesai dan terverifikasi. Migrasi `00000000000019` (api keys dkk.) sudah diterapkan ke produksi. **F6-T6 (webhook Midtrans) DIBATALKAN atas instruksi pemilik produk 2026-10-06**: project ini tidak pernah punya pembayaran sungguhan, fitur subscription/Midtrans dihapus total (kode, edge function lama, UI pricing) — lihat entri "Fase 6 — pembatalan subscription/Midtrans" di bawah. **Migrasi `00000000000020_drop_subscriptions.sql` (hapus tabel `subscriptions` + fungsi `upsert_subscription`) sudah diterapkan & DIVERIFIKASI DI PRODUKSI** (pemilik produk menjalankan lewat SQL Editor Supabase dashboard; `to_regclass('public.subscriptions')` → null, `pg_proc` untuk `upsert_subscription` → 0 baris). Fase 6 (F6-T1..T5, T7) kini selesai dan deployed penuh; F6-T6 dibatalkan permanen. F3-T9, F4-T7 (deploy Vercel) belum dikerjakan. **2026-10-07: spec `10-fitur-opsional-keluarga.md` ditulis (F-0 feature flag, F-A beneficiary, F-B laporan bulanan, F-C rekonsiliasi bank, F-D belanja & stok) — SPEC SAJA, belum ada implementasi dan belum diputuskan mulai dari mana; lihat §"Spec fitur opsional" di bawah.**
-Terakhir diperbarui: 2026-10-08
+## Pembayaran QRIS manual — 2026-12-19
+
+Jalur A QRIS manual berada di branch `feat/qris-qris-manual-checkout`. PARTIMAH mengonfirmasi harga final Rp9.000 / Rp29.000 / Rp59.000 pada 2026-12-19; implementasi memetakan paket lama Sachet 7 hari → Rp9.000, Hemat 30 hari → Rp29.000, dan Lengkap Keluarga 30 hari → Rp59.000. Harga berada di satu katalog `packages/shared/src/pricing.ts`; harga final dapat diubah di satu tempat. QRIS menggunakan tiga gambar yang diberikan pemilik tanpa mengubah isi.
+
+Implementasi menambah API order QRIS di `apps/api`, migrasi baru `00000000000033_manual_qris_orders.sql`, aktivasi Pro dan entitlements setelah persetujuan superadmin, serta riwayat order/paket di dashboard. Tidak ada webhook, gateway, atau kode Midtrans yang diaktifkan. Implementasi masih lokal: migrasi belum dijalankan ke produksi dan belum ada deploy.
+
+**Verifikasi 2026-12-19** — source dicek dengan Node 22; build/test berat berjalan di workspace VPS terisolasi `karaya-keuangan-oauth-review` dan Postgres 17 dummy, bukan DB produksi:
+
+- `pnpm lint`: exit 0, 0 error dan 33 warning lint.
+- `pnpm typecheck`: exit 0; shared, web, dan API selesai.
+- `pnpm test`: run paralel awal mengalami race fixture di `admin.test.ts` (184/185). Test tersebut lulus 7/7 saat terisolasi; rerun serial `pnpm test -- --maxWorkers=1` exit 0 dengan 28 file dan 185 test lulus.
+- `pnpm build`: exit 0; bundel API dan Vite/PWA web berhasil. Vite memberi peringatan chunk utama sekitar 796 KB (batas warning 600 KB) dan chunk `docx` kosong.
+- Migration 0001–0033 diterapkan ke Postgres dummy. Integration test QRIS lulus: katalog 9k/29k/59k, browser tidak dapat menentukan nominal/durasi, status `menunggu_verifikasi`, admin approval, plan Pro/expiry terbaca di endpoint household, renewal 30 hari bertumpuk, dan approval ulang tidak menambah expiry. Test-only seed meniru auth claim Supabase; tidak ada akun/data keluarga produksi yang dipakai.
+- Tiga file QRIS diverifikasi melalui SHA-256 tetap sama dengan aset sumber yang diberikan; isi QR tidak diubah.
+
+Pencarian read-only atas repo `karaya-api` tidak menemukan layanan untuk `api.keluargaberkembang.com/v1/orders`; jalur baru dibangun di `apps/api` pada repo ini, tanpa mengubah layanan eksternal.
+
+## Google OAuth dan onboarding akun baru — 2026-12-19
+
+Google OAuth frontend disiapkan di branch Jalur A yang sama. `GoogleAuthButton` sudah dipakai di daftar/masuk; redirect memakai `/auth/callback`, callback memulihkan session Supabase dan melanjutkan user tanpa konfirmasi email Kelola. Form email/password tetap tersedia. Akun tanpa household mendapat onboarding tiga langkah: buat keluarga, penjelasan koordinasi grup WhatsApp setelah pembayaran Paket Lengkap diverifikasi, lalu deep link ke katalog QRIS. Penyelesaian onboarding membuka menu Paket & Langganan; pilihan paket di landing dapat langsung membuka modal invoice lewat `?plan=<plan-code>`.
+
+Audit read-only awal menemukan `detectSessionInUrl: true`, tetapi belum ada provider Google aktif atau Client ID/Secret di contoh env, migrasi, maupun konfigurasi lokal. PARTIMAH mengonfirmasi pada 2026-12-19 19:53 WIB bahwa OAuth client Keluarga Berkembang tersedia, provider Google Supabase untuk project `twcrflhvxzatpfrjmqzi` aktif, dan redirect `https://kelola.keluargaberkembang.com/auth/callback` terdaftar. `supabase/config.toml` hanya mengatur provider lokal berstatus `enabled = false` dan allowlist callback localhost; tidak ada perubahan dashboard produksi dan tidak ada credential dibuat di repo. URI callback Google Cloud untuk project Supabase: `https://twcrflhvxzatpfrjmqzi.supabase.co/auth/v1/callback`; redirect aplikasi: `https://kelola.keluargaberkembang.com/auth/callback` (lokal: localhost/127.0.0.1 port 5173). Secret tidak berada di frontend atau repository. Login Google produksi tetap perlu smoke test setelah deploy.
+
+Verifikasi khusus OAuth: unit test helper redirect lulus 4/4, mencakup marketing domain, origin lokal, route undangan, dan redirect eksplisit. OAuth sebenarnya belum dapat diuji end-to-end sebelum provider diaktifkan dan allowlist dikonfigurasi. Lint/typecheck lulus; test serial 185/185 lulus; build lulus dengan warning bundle yang dicatat di atas.
+
+## Snapshot historis sampai 2026-10-08
+
+Fase aktif pada snapshot ini: F6-T1..T5 dan F6-T7 selesai dan terverifikasi. Migrasi `00000000000019` (api keys dkk.) sudah diterapkan ke produksi. **F6-T6 (webhook Midtrans) DIBATALKAN atas instruksi pemilik produk 2026-10-06**: project ini tidak pernah punya pembayaran sungguhan, fitur subscription/Midtrans dihapus total (kode, edge function lama, UI pricing) — lihat entri "Fase 6 — pembatalan subscription/Midtrans" di bawah. **Migrasi `00000000000020_drop_subscriptions.sql` (hapus tabel `subscriptions` + fungsi `upsert_subscription`) sudah diterapkan & DIVERIFIKASI DI PRODUKSI**. F6-T6 webhook tetap dibatalkan; implementasi QRIS manual 2026-12-19 adalah jalur baru yang terpisah tanpa gateway/webhook. **2026-10-07: spec `10-fitur-opsional-keluarga.md` ditulis — lihat §"Spec fitur opsional" di bawah.**
+Terakhir diperbarui: 2026-12-19
 
 ## Sedang dikerjakan
 (kosong — F0, F1, F2, F3-T1..T8, F4-T1..T6, F5-T1..T5 selesai dan terverifikasi)

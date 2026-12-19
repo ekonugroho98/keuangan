@@ -78,6 +78,7 @@ const PantryView = lazy(
 const ReconciliationView = lazy(
   () => import("../components/dashboard/views/ReconciliationView"),
 );
+const PaketView = lazy(() => import("../components/dashboard/views/PaketView"));
 const AdminView = lazy(
   () => import("../components/dashboard/views/AdminView"),
 );
@@ -109,6 +110,7 @@ const NAV_LABELS = {
   belanja: "nav.shopping",
   pantry: "nav.pantry",
   rekonsiliasi: "nav.reconciliation",
+  paket: "Paket & Langganan",
   admin: "nav.admin",
 };
 
@@ -121,13 +123,17 @@ const Dashboard = ({ session, onLogout, showToast }) => {
   );
 
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth > 768);
-  const [activeMenu, setActiveMenu] = useState(() =>
-    window.location.pathname === "/admin" || window.location.hash === "#admin"
+  const [activeMenu, setActiveMenu] = useState(() => {
+    if (sessionStorage.getItem("kb_open_package_after_onboarding") === "1") {
+      sessionStorage.removeItem("kb_open_package_after_onboarding");
+      return "paket";
+    }
+    return window.location.pathname === "/admin" || window.location.hash === "#admin"
       ? "admin"
       : window.location.hash === "#ai"
         ? "ai"
-        : "dasbor",
-  );
+        : "dasbor";
+  });
   useEffect(() => {
     const onHashChange = () => {
       if (window.location.hash === "#admin") setActiveMenu("admin");
@@ -799,7 +805,7 @@ const Dashboard = ({ session, onLogout, showToast }) => {
   };
 
   // ── RENDER ───────────────────────────────────────────────
-  const activeLabel = t(NAV_LABELS[activeMenu] || "nav.dashboard");
+  const activeLabel = activeMenu === "paket" ? "Paket & Langganan" : t(NAV_LABELS[activeMenu] || "nav.dashboard");
   const sharedProps = {
     totalBalance,
     totalIncome,
@@ -1299,6 +1305,7 @@ const Dashboard = ({ session, onLogout, showToast }) => {
                 showToast={showToast}
               />
             )}
+            {activeMenu === "paket" && <PaketView />}
             {activeMenu === "admin" && <AdminView showToast={showToast} />}
           </Suspense>
         </div>

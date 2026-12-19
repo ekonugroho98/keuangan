@@ -13,6 +13,13 @@ import JoinHouseholdPage from "./pages/JoinHouseholdPage";
 /** Setelah session ada: tunggu /v1/me, lalu onboarding kalau belum punya household, baru Dashboard. */
 function AuthedApp({ session, onLogout, showToast }) {
     const { isLoading, hasHousehold, activeHouseholdId } = useHousehold();
+    const googleSignupPending = sessionStorage.getItem("kb_google_signup_pending_user_id") === session.user.id;
+
+    useEffect(() => {
+        if (hasHousehold && googleSignupPending) {
+            sessionStorage.removeItem("kb_google_signup_pending_user_id");
+        }
+    }, [hasHousehold, googleSignupPending]);
 
     if (isLoading || (hasHousehold && !activeHouseholdId)) {
         return (
@@ -26,6 +33,7 @@ function AuthedApp({ session, onLogout, showToast }) {
             <OnboardingHousehold
                 userEmail={session.user.email}
                 userFullName={session.user.user_metadata?.full_name || session.user.user_metadata?.name}
+                isGoogleSignup={googleSignupPending}
                 onLogout={onLogout}
             />
         );
@@ -360,6 +368,10 @@ export default function App() {
     const [toast, setToast] = useState({ show: false, message: "", type: "success" });
     const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
     const [pathname, setPathname] = useState(() => window.location.pathname);
+    const [authCallbackError, setAuthCallbackError] = useState(() => {
+        const params = new URLSearchParams(`${window.location.search.slice(1)}&${window.location.hash.slice(1)}`);
+        return params.get("error_description") || params.get("error") || "";
+    });
 
     const showToast = (msg, type = "success") => {
         setToast({ show: true, message: msg, type });
@@ -416,12 +428,18 @@ export default function App() {
 
         // Cek session yang sudah ada (misal user refresh halaman)
         supabase.auth.getSession().then(({ data: { session } }) => {
+            if (window.location.pathname === "/auth/callback" && session?.user?.id) {
+                sessionStorage.setItem("kb_google_signup_pending_user_id", session.user.id);
+            }
             setSession(session);
             cleanAuthHash();
         });
 
         // Listen perubahan auth state (login, logout, token refresh, password recovery)
         const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+            if (window.location.pathname === "/auth/callback" && session?.user?.id) {
+                sessionStorage.setItem("kb_google_signup_pending_user_id", session.user.id);
+            }
             setSession(session);
             if (event === "PASSWORD_RECOVERY") {
                 setIsPasswordRecovery(true);
@@ -431,6 +449,23 @@ export default function App() {
 
         return () => subscription.unsubscribe();
     }, []);
+
+    useEffect(() => {
+        if (pathname !== "/auth/callback" || session === undefined) return;
+
+        const callbackParams = new URLSearchParams(`${window.location.search.slice(1)}&${window.location.hash.slice(1)}`);
+        const providerError = callbackParams.get("error_description") || callbackParams.get("error");
+        if (providerError) return;
+
+        if (session) {
+            if (authCallbackError) setAuthCallbackError("");
+            window.history.replaceState({}, "", "/");
+            setPathname("/");
+            return;
+        }
+
+        if (!authCallbackError) setAuthCallbackError("Sesi Google belum berhasil dibuat. Silakan kembali dan coba lagi.");
+    }, [authCallbackError, pathname, session]);
 
     const handleLogout = async () => {
         await supabase.auth.signOut();
@@ -450,6 +485,29 @@ export default function App() {
                 <style>{globalStyles}</style>
                 <Toast {...toast} />
                 <JoinHouseholdPage code={decodeURIComponent(joinMatch[1])} session={session} showToast={showToast} />
+            </div>
+        );
+    }
+
+    if (pathname.replace(/\/+$/, "") === "/auth/callback") {
+        return (
+            <div style={{ minHeight: "100vh", background: "var(--bg-app)", color: "var(--color-text)", display: "grid", placeItems: "center", padding: 20 }}>
+                <style>{globalStyles}</style>
+                <div style={{ width: "100%", maxWidth: 420, padding: 28, borderRadius: 18, background: "var(--bg-surface)", border: "1px solid var(--color-border-soft)", textAlign: "center" }}>
+                    {authCallbackError ? (
+                        <>
+                            <h1 style={{ fontSize: 21, marginBottom: 8 }}>Google belum tersambung</h1>
+                            <p role="alert" style={{ fontSize: 13, color: "var(--color-muted)", lineHeight: 1.6 }}>{authCallbackError}</p>
+                            <a href="/" className="btn-primary" style={{ display: "inline-flex", marginTop: 18, padding: "11px 18px", textDecoration: "none" }}>Kembali ke Kelola</a>
+                        </>
+                    ) : (
+                        <>
+                            <div style={{ width: 34, height: 34, border: "3px solid var(--color-border-soft)", borderTopColor: "var(--color-primary)", borderRadius: "50%", animation: "spin .8s linear infinite", margin: "0 auto 14px" }} />
+                            <h1 style={{ fontSize: 21, marginBottom: 8 }}>Menyelesaikan masuk</h1>
+                            <p style={{ fontSize: 13, color: "var(--color-muted)" }}>Sebentar, kami sedang menyiapkan akun keluarga Anda.</p>
+                        </>
+                    )}
+                </div>
             </div>
         );
     }

@@ -149,7 +149,7 @@ const SignupModal = ({ open, onClose, form, setForm, errors, setErrors, step, se
                                 )}
 
                                 <GoogleAuthButton
-                                    label="Daftar 1-Klik dengan Google"
+                                    label="Daftar dengan Google"
                                     redirectTo={redirectTo}
                                     onError={(msg) => setOauthError(msg)}
                                 />

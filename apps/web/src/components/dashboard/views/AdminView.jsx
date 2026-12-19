@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "../../../api/client";
 import { useIsMobile } from "../../../hooks/useIsMobile";
+import ManualQrisOrdersPanel from "./ManualQrisOrdersPanel";
 
 const PAID_FEATURES_META = [
   {
@@ -526,6 +527,8 @@ export default function AdminView({ showToast }) {
           <span>Muat Ulang</span>
         </button>
       </div>
+
+      <ManualQrisOrdersPanel showToast={showToast} />
 
       {/* ═══ 5 KPI BENTO CARDS ═══ */}
       <div

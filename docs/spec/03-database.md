@@ -4,6 +4,7 @@ Bergantung pada: 00-ringkasan.md, 01-kondisi-saat-ini.md
 
 > **Riwayat perubahan**
 > | Tanggal | Bagian | Perubahan | Alasan |
+> | 2026-12-19 | §3.23, migrasi `00000000000033` | `manual_qris_orders` + fungsi berhak terbatas untuk invoice QRIS manual, laporan pembayaran, riwayat pembeli, antrean admin, approval/reject | Jalur A pembayaran tanpa gateway/webhook; detail proses ada di `13-pembayaran-qris-manual.md`. Migrasi belum diterapkan ke produksi. |
 > |---|---|---|---|
 > | 2026-10-13 | §3.22 (baru) | Migrasi `00000000000025`: `product_prices`, `product_aliases`, `product_knowledge.canonical_name`, view `v_product_prices`, fungsi `parse_item_size`/`item_keyword`/`product_key`/`merchant_key`/`record_product_prices`, `learn_product_knowledge` + `p_canonical` | Perbandingan harga produk antar toko |
 > | 2026-10-07 | §3, §8.3 (implisit) | **F-D** (migrasi `00000000000023`): tabel `shopping_items`, `pantry_items` (lokasi, tanggal kedaluwarsa), `pantry_movements`; fungsi `apply_pantry_movement`, `find_pantry_match`/`find_shopping_match` (pencocokan longgar via `norm_text`+trgm, BUKAN pola `resolve_*` jsonb). Detail: `10-fitur-opsional-keluarga.md` §6. | Implementasi F-D. |
@@ -56,6 +57,7 @@ erDiagram
     households ||--o{ investments : has
     households ||--o{ api_keys : has
     households ||--o{ audit_log : has
+    households o|--o{ manual_qris_orders : "household_id (setelah approval)"
 
     household_members o|--o{ accounts : "owner_member_id (NULL = joint)"
     household_members ||--o{ transactions : "recorded_by_member_id"
@@ -654,6 +656,12 @@ Perbandingan harga produk antar toko. Detail alur: `10-fitur-opsional-keluarga.m
   `price_per_unit = unit_price/size_value`; transaksi terhapus tidak ikut. Nama diputuskan saat DIBACA, jadi kanonikalisasi
   atau alias yang datang belakangan langsung berlaku untuk riwayat lama.
 - Backfill di migrasi: transaksi expense lama ber-note `[Toko] …` atau `… — Toko` (qty 1).
+
+### 3.23 `manual_qris_orders` (migrasi `00000000000033`, 2026-12-19)
+
+Order paket Kelola dengan QRIS manual. `invoice_id` unik; `plan_code` membatasi tiga paket yang sudah ada; `amount_idr`, `duration_days`, dan `qris_asset` disalin dari katalog API saat invoice dibuat. Data pembeli meliputi nama, email, dan kontak. Status: `menunggu_pembayaran` → `menunggu_verifikasi` → `disetujui` atau `ditolak`. `household_id`, `reviewed_by`, `reviewed_at`, `reviewer_note`, dan `active_until` dicatat saat admin meninjau.
+
+RLS aktif tanpa akses tabel langsung; API memakai fungsi `SECURITY DEFINER` yang hanya diberi `EXECUTE` ke role sesuai alur. Fungsi approval mengunci order/household, mencocokkan email pembeli dengan anggota aktif, mengaktifkan `pro`, menumpuk expiry, mengisi entitlement berbayar, dan idempoten untuk approval ulang. Alur lengkap, fungsi SQL, serta batas kepercayaan status invoice ada di `13-pembayaran-qris-manual.md`.
 
 ## 4. View
 

@@ -92,3 +92,9 @@ Membangun **Dashboard Admin (Superadmin)** untuk memantau pertumbuhan user, stat
    - Lazy-loaded view `AdminView.jsx` di dalam `Dashboard.jsx` (muncul di Sidebar hanya jika `is_superadmin === true`, atau diakses via `/admin`), sehingga:
      - Tidak menambah ukuran bundle untuk user biasa (karena `React.lazy`).
      - Langsung memakai sistem autentikasi Supabase JWT & tema desain *Financial Sanctuary* yang sudah ada.
+
+## 5. Order QRIS manual (2026-12-19)
+
+Panel **Order QRIS masuk** di AdminView menampilkan invoice yang dilaporkan pembeli, paket/nominal, kontak, waktu laporan pembayaran, dan household kandidat yang email anggotanya cocok. Superadmin harus mencocokkan mutasi QRIS ShopeePay secara manual sebelum menekan **Setujui & aktifkan**; aksi ini mengaktifkan Pro dan expiry. Order bisa ditolak dengan catatan opsional.
+
+API memeriksa superadmin sebelum memanggil fungsi SQL `SECURITY DEFINER`. Fungsi approval mengunci order dan household, memeriksa email anggota aktif, menyimpan UUID reviewer dan waktu review, serta idempoten untuk order yang sama. Cache entitlement dibersihkan setelah approval. Skema, endpoint, dan proses terperinci ada di `13-pembayaran-qris-manual.md`; migrasi 0033 belum dijalankan ke produksi.

@@ -1,18 +1,7 @@
 import { useState } from "react";
 import { supabase } from "../../lib/supabase";
-
-export function getGoogleRedirectUrl(customRedirectTo) {
-    if (customRedirectTo) return customRedirectTo;
-    if (typeof window === "undefined") return "https://kelola.keluargaberkembang.com";
-    const { hostname, origin, pathname, search } = window.location;
-    if (pathname.startsWith("/join/")) {
-        return `${origin}${pathname}${search}`;
-    }
-    if (hostname === "keluargaberkembang.com" || hostname === "www.keluargaberkembang.com") {
-        return "https://kelola.keluargaberkembang.com";
-    }
-    return origin;
-}
+import { getGoogleRedirectUrl } from "../../auth/googleOAuth";
+export { getGoogleRedirectUrl } from "../../auth/googleOAuth";
 
 export default function GoogleAuthButton({
     label = "Lanjutkan dengan Google",

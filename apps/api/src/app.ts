@@ -38,6 +38,7 @@ import { insightsApp } from './routes/insights'
 import { adminApp } from './routes/admin'
 import { whatsappApp } from './routes/whatsapp'
 import { reconciliationApp } from './routes/reconciliation'
+import { manualQrisOrdersApp, manualQrisOrdersPublicApp } from './routes/manual-qris-orders'
 import { auditMiddleware } from './middleware/audit'
 
 export function buildApp() {
@@ -120,6 +121,7 @@ export function buildApp() {
   app.route('/', readyApp)
   app.route('/', telemetryApp)
   app.route('/', invitationsPublicApp)
+  app.route('/', manualQrisOrdersPublicApp)
   app.route('/', toolsApp)
 
   app.openAPIRegistry.registerComponent('securitySchemes', 'bearerJwt', {
@@ -177,6 +179,7 @@ export function buildApp() {
   app.route('/', pricesApp)
   app.route('/', insightsApp)
   app.route('/', adminApp)
+  app.route('/', manualQrisOrdersApp)
   app.route('/', whatsappApp)
   app.route('/', reconciliationApp)
 

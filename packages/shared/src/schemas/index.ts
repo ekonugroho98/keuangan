@@ -14,4 +14,5 @@ export * from './api-keys'
 export * from './beneficiaries'
 export * from './shopping'
 export * from './admin'
+export * from './manual-qris-orders'
 

@@ -4,6 +4,8 @@ Bergantung pada: 02-monorepo.md, 05-api.md
 
 > **Riwayat perubahan**
 > | Tanggal | Bagian | Perubahan | Alasan |
+> | 2026-12-19 | §9 baru | Checkout QRIS manual dan menu Paket & Langganan; harga memakai katalog `@karaya/shared/pricing`. | Jalur A pembayaran tanpa gateway/webhook. Detail: `13-pembayaran-qris-manual.md`. |
+> | 2026-12-19 | §10 baru | Google OAuth memakai callback `/auth/callback` dan onboarding 3 langkah sesudah akun baru masuk. | Mengurangi friksi daftar; kredensial provider tetap dikelola di Supabase Auth. |
 > |---|---|---|---|
 > | 2026-10-04 | §3 Sidebar | Export CSV tetap generate client-side dari array `transactions` yang sudah di memori (TanStack Query), bukan `GET /v1/transactions/export.csv` | Dibangun Fase 4 sebelum bagian §3 ini ditulis detail; `useTransactions()` sudah menarik SELURUH riwayat transaksi ke client (lihat alasannya di PROGRESS.md Fase 4 — `DasborView`/`LaporanView`/`PrediksiView` butuh array mentah itu juga), jadi endpoint export terpisah tidak menambah kemampuan, hanya duplikasi jalur data. Endpoint backend bisa ditambah nanti kalau dataset membesar dan pendekatan "tarik semua ke client" tidak lagi masuk akal. |
 > | 2026-10-04 | §4 Komponen baru | `HouseholdSwitcher`, `MembersSettings`, `InvitationsSettings` digabung jadi satu file `HouseholdPanel.jsx` (tab internal) alih-alih file terpisah; `JoinHouseholdPage` menanam `LoginModal`/`SignupModal` yang sudah ada langsung (bukan komponen auth baru) | Fase 5 — mengurangi jumlah file untuk fungsi yang selalu dipakai bersamaan (buka Settings → Household selalu menampilkan switcher+anggota+undangan sekaligus); reuse modal auth yang sudah ada menghindari duplikasi logika `supabase.auth.*`. `ApiKeysSettings`/`AuditLogSettings` belum dibangun (Fase 6, di luar scope Fase 5). `ApiErrorToast` (kandidat `ambiguous_*` sebagai tombol) belum dibangun — dicatat sebagai utang teknis UX, error tetap tampil via toast biasa dengan pesan+hint teks. |
@@ -113,3 +115,26 @@ Semua string baru ditambahkan ke 6 bahasa di `translations.js` dengan prefix `hh
 
 - Vitest + Testing Library untuk: `ApiErrorToast` (render kandidat), `parseAmountId` (shared), `ScopeSwitcher` (mengubah query key), `JoinHouseholdPage` (alur fresh/merge).
 - Smoke E2E manual per fase (checklist di `08`), bukan Playwright, untuk menjaga scope.
+
+## 9. Checkout QRIS dan Paket & Langganan (2026-12-19)
+
+- Landing page menampilkan paket berbayar dari `PAID_PLAN_CATALOG` (`@karaya/shared/pricing`) dan membuat invoice melalui `POST /v1/orders`; harga invoice ditentukan API.
+- Modal invoice menampilkan QRIS yang dipilih berdasarkan katalog, instruksi penerima Aulia, tombol “Saya sudah bayar — minta verifikasi”, dan status. Tombol hanya melaporkan pembayaran ke admin.
+- Dashboard menambahkan **Paket & Langganan** dengan paket/expiry household, katalog nominal, dan daftar order yang cocok dengan email login (`GET /v1/orders/account/mine`).
+- AdminView menampilkan order QRIS dan aksi superadmin untuk setujui/tolak. Setelah approval, query dashboard dan cache household dibersihkan.
+- Onboarding tiga langkah: daftar/masuk memakai email order, bayar nominal di QRIS, tunggu admin memeriksa mutasi. Paket Lengkap mengoordinasikan grup WhatsApp setelah verifikasi tanpa menjanjikan waktu tetap.
+
+## 10. Google OAuth dan onboarding akun baru (2026-12-19)
+
+- `GoogleAuthButton` memakai `supabase.auth.signInWithOAuth({ provider: "google" })`. Tombol ada di modal daftar dan masuk; pendaftaran email/password tetap tersedia sebagai jalur cadangan.
+- Google mengarahkan pengguna ke `/auth/callback` pada origin aplikasi Kelola. Supabase JS `detectSessionInUrl` memulihkan session; `App.jsx` menampilkan status callback, membersihkan URL setelah session terbentuk, lalu menandai sesi OAuth di `sessionStorage`.
+- User tanpa household melihat onboarding tiga langkah: (1) membuat household lewat `POST /v1/households`, (2) informasi koordinasi WhatsApp, (3) memilih katalog paket dari deep link `/?plan=<plan-code>#paket`. Setelah onboarding selesai, aplikasi membuka menu **Paket & Langganan**.
+- Koneksi grup WhatsApp belum dilakukan pada langkah onboarding: untuk Paket Lengkap, admin membuat/mengoordinasikan grup setelah pembayaran QRIS disetujui. Ini mengikuti alur manual Jalur A; UI menyatakan kondisi tersebut secara eksplisit.
+- OAuth Google memberi session setelah provider menyelesaikan autentikasi, tanpa menunggu konfirmasi email Kelola. Konfirmasi email/password tetap mengikuti konfigurasi Supabase yang sudah ada.
+- Audit konfigurasi repo: belum ditemukan kredensial/provider Google di file env contoh, migrasi, atau konfigurasi aktif `supabase/config.toml`. Tidak ada secret yang ditambahkan. Sebelum dipakai, aktifkan Google di Supabase Auth, isi Client ID/Secret di dashboard, izinkan pendaftaran user baru, daftarkan callback Google ke Supabase, lalu masukkan redirect aplikasi ke URL Configuration:
+  - Google Cloud → Authorized JavaScript origins: `https://keluargaberkembang.com`, `https://kelola.keluargaberkembang.com`, dan `http://localhost:5173` saat pengujian lokal.
+  - Google Cloud → Authorized redirect URI: `https://twcrflhvxzatpfrjmqzi.supabase.co/auth/v1/callback`.
+  - Jika memakai Supabase lokal, tambahkan callback lokal `http://127.0.0.1:54321/auth/v1/callback` di Google Cloud.
+  - Supabase Auth → URL Configuration → Redirect URLs: `https://kelola.keluargaberkembang.com/auth/callback`, `http://localhost:5173/auth/callback`, dan `http://127.0.0.1:5173/auth/callback`.
+  - Supabase Auth → Providers → Google: masukkan Client ID dan Secret dari Google Cloud. Secret hanya disimpan di Supabase, tidak di frontend/env Vite.
+- Batas verifikasi: redirect helper diuji unit; OAuth Google ujung-ke-ujung belum bisa dijalankan sampai provider dan redirect allowlist di Supabase/Google Cloud dikonfigurasi.

@@ -11,6 +11,7 @@ import WhatsAppPanel from "../household/WhatsAppPanel";
 import TelegramPanel from "../household/TelegramPanel";
 import { useHouseholdInfo } from "../../hooks/useHouseholdInfo";
 import { useHousehold } from "../../auth/HouseholdProvider";
+import { PAID_PLAN_CATALOG, formatIdr } from "@karaya/shared/pricing";
 
 const AVATAR_COLORS = [
     "#3F5142","#839B7A","#7D513B","#B06443",
@@ -248,6 +249,7 @@ const Sidebar = ({
     const allSidebarItems = [
         { key: "summary", group: t("nav.summary"), collapsible: false, items: [
             { id: "dasbor",    label: t("nav.dashboard"),    icon: "📊" },
+            { id: "paket",     label: "Paket & Langganan",    icon: "💳" },
             { id: "laporan",   label: t("nav.reports"),      icon: "📑" },
             ...(isSuperadmin ? [
                 { id: "admin", label: t("nav.admin") === "nav.admin" ? "Superadmin" : t("nav.admin"), icon: "🛡️" },
@@ -745,7 +747,7 @@ const Sidebar = ({
                                     Aktifkan tanya-jawab AI & scan foto struk belanja otomatis tanpa ribet daftar akun teknis.
                                 </div>
                                 <a
-                                    href="https://t.me/KelolaKeluargaBot"
+                                    href="https://keluargaberkembang.com/#paket"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     style={{
@@ -756,7 +758,7 @@ const Sidebar = ({
                                         textDecoration: "underline",
                                     }}
                                 >
-                                    Belum punya kode? Ambil Paket Sachet Rp 9.000 di @KelolaKeluargaBot →
+                                    Belum aktif? Pilih paket QRIS mulai {formatIdr(PAID_PLAN_CATALOG["ast-sachet"].amountIdr)} →
                                 </a>
                             </div>
                         )

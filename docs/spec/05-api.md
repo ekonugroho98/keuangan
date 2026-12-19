@@ -4,6 +4,7 @@ Bergantung pada: 03-database.md
 
 > **Riwayat perubahan**
 > | Tanggal | Bagian | Perubahan | Alasan |
+> | 2026-12-19 | §4.16 baru | Jalur order paket Kelola dengan QRIS manual: katalog, invoice server, laporan pembayaran, riwayat pembeli, dan aksi superadmin. Migrasi `0033`; tanpa webhook/gateway. | Jalur A, persetujuan manual dari mutasi. Detail: `13-pembayaran-qris-manual.md`. |
 > |---|---|---|---|
 > | 2026-10-13 | §4.15 (baru) | `GET /v1/insights/spending` (analisa pengeluaran siap pakai untuk agent), tool `analyze_spending` | Jawaban analisa Hermes setara analisa manual |
 > | 2026-10-13 | §4.14 (baru), §4 shopping | **Perbandingan harga**: `GET /v1/prices/compare?q=&days=` (read) dan `POST /v1/prices/aliases` (write); `GET /v1/shopping` (status needed) menambah `cheapest` per item; respons `POST /v1/receipts/ingest` menambah `prices_recorded`. Tidak ada error code baru. | Banding harga produk antar toko. Detail `10-fitur-opsional-keluarga.md` §6.8. |
@@ -303,6 +304,21 @@ Tidak digate feature flag — riwayat harga terisi dari struk mana pun (`POST /v
 |---|---|---|---|---|
 | GET | `/v1/insights/spending` | both | read | `?period=this_month\|last_month\|…\|YYYY-MM` atau `from`+`to`, filter opsional `category`, `account`, `beneficiary`, `q` (cari di note), `compare=false`. → `{period{days_elapsed,days_in_period,ongoing}, totals{total,count,per_day,avg_per_transaction,active_days,projected_period_total}, budget (kalau filter satu kategori + bulan: pct, projected_pct, daily_allowance_left, cut_per_day_needed, status), budgets[] (tanpa filter), comparison (`available`; periode sebelumnya sepanjang hari berjalan; rentang mulai tgl 1 → tanggal sama bulan lalu), by_kind (hanya kategori makan/jajan: Makan berat / Camilan / Minuman & es), by_category, by_account, by_owner, by_beneficiary, top_items[{item,place,label,total,count,avg,dates}] (dikelompokkan per item + tempat), top_places, top_days, by_weekday, week_split, largest, transactions (≤80), text_id}`. Semua angka dihitung server supaya agent (model kecil sekalipun) tidak menjumlah sendiri. Tool Hermes `analyze_spending`. |
 
+### 4.16 Order paket Kelola QRIS manual (2026-12-19)
+
+| Method | Path | Auth | Scope | Deskripsi |
+|---|---|---|---|---|
+| GET | `/v1/orders/catalog` | publik | read | Katalog harga paket yang dibaca dari `PAID_PLAN_CATALOG`. |
+| POST | `/v1/orders` | publik | write | `{plan_code,buyer_name,buyer_email,buyer_contact}`. Harga, durasi, dan aset QRIS hanya diambil dari katalog API; membuat invoice unik berstatus `menunggu_pembayaran`. |
+| GET | `/v1/orders/{invoice_id}` | publik | read | Status invoice dan QRIS berdasarkan ID invoice. |
+| POST | `/v1/orders/{invoice_id}/paid` | publik | write | Pembeli melaporkan pembayaran; status menjadi `menunggu_verifikasi`, bukan persetujuan pembayaran. |
+| GET | `/v1/orders/account/mine` | JWT | read | Riwayat order yang email pembelinya cocok dengan akun login. |
+| GET | `/v1/admin/manual-qris-orders` | JWT superadmin | read | Order dan household kandidat berdasar kecocokan email. |
+| POST | `/v1/admin/manual-qris-orders/{id}/approve` | JWT superadmin | write | `{household_id}`; aktivasi Pro + expiry + entitlement. Approval ulang order dan household sama idempoten. |
+| POST | `/v1/admin/manual-qris-orders/{id}/reject` | JWT superadmin | write | `{reason?}`; hanya order menunggu verifikasi. |
+
+API memakai katalog bersama `packages/shared/src/pricing.ts`; browser tidak dapat mengirim nominal/durasi. Detail status, tabel, keamanan fungsi SQL, expiry, dan pemetaan harga ada di `13-pembayaran-qris-manual.md`.
+
 ### 4.13 ~~Subscription, webhook, internal~~ — DIHAPUS (2026-10-06)
 
 Section ini sebelumnya mendeskripsikan `GET /v1/me/subscription`, `POST /v1/webhooks/midtrans`, `POST /v1/internal/subscriptions`. **Seluruhnya dihapus** — project ini tidak pernah punya pembayaran sungguhan (tidak ada endpoint ini yang pernah sempat diimplementasikan sebelum dibangun & langsung dibatalkan di sesi 2026-10-06; lihat riwayat perubahan di atas dan `docs/spec/PROGRESS.md` §"Pembatalan total subscription/Midtrans"). Auth kolom `sig`/`secret` di §1 tidak lagi relevan, dipertahankan di tabel sebagai catatan historis saja.
@@ -359,6 +375,7 @@ Section ini sebelumnya mendeskripsikan `GET /v1/me/subscription`, `POST /v1/webh
 | 403 | `invitation_email_mismatch` | | Login dengan email yang diundang |
 | 403 | `feature_disabled` | endpoint fitur opsional (`/v1/beneficiaries`, `/v1/shopping`, `/v1/pantry`, `/v1/receipts/ingest`) saat flag household mati; `details.feature` | Aktifkan di Settings → Household → Fitur opsional |
 | 404 | `not_found` | resource umum | |
+| 404 | `order_not_found` | invoice atau order QRIS tidak ditemukan | Periksa invoice ID |
 | 404 | `account_not_found` | + `candidates` saran | Lihat GET /v1/accounts |
 | 404 | `category_not_found` | + `candidates` | Lihat GET /v1/categories atau buat kategori |
 | 404 | `member_not_found` | | |
@@ -372,6 +389,10 @@ Section ini sebelumnya mendeskripsikan `GET /v1/me/subscription`, `POST /v1/webh
 | 409 | `duplicate_account_name` | nama sama untuk pemilik sama | |
 | 409 | `duplicate_category_name`, `duplicate_budget` | | |
 | 409 | `already_member` | | |
+| 409 | `order_not_waiting_verification` | order QRIS belum dilaporkan dibayar atau statusnya sudah final | Periksa status invoice |
+| 409 | `order_already_approved_for_another_household` | order yang sama pernah disetujui untuk household lain | Hubungi admin |
+| 409 | `buyer_email_not_household_member` | email pembeli bukan anggota aktif household yang dipilih | Pilih household dengan email akun pembeli yang cocok |
+| 409 | `household_has_lifetime_plan` | aktivasi langganan tidak menimpa paket lifetime | Tidak perlu membeli paket untuk household lifetime |
 | 409 | `last_owner` | menurunkan/menghapus owner terakhir | Jadikan member lain owner dulu |
 | 409 | `last_owner_with_members` | hapus akun user | |
 | 409 | `cannot_remove_self` | | Gunakan POST /v1/members/me/leave |

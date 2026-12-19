@@ -1,10 +1,19 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { PASSWORD_MIN_LENGTH } from "../constants/validation";
 import SignupModal from "../components/landing/SignupModal";
 import LoginModal from "../components/landing/LoginModal";
 import ForgotPasswordModal from "../components/landing/ForgotPasswordModal";
 import Modal from "../components/ui/Modal";
 import { supabase } from "../lib/supabase";
+import { API_BASE_URL } from "../api/client";
+import { PAID_PLAN_CATALOG, formatIdr } from "@karaya/shared/pricing";
+
+const paidPlanOption = (id, label) => ({
+    id,
+    label,
+    priceDisplay: formatIdr(PAID_PLAN_CATALOG[id].amountIdr),
+    priceNumeric: PAID_PLAN_CATALOG[id].amountIdr,
+});
 
 const SCENARIOS = [
     {
@@ -184,23 +193,21 @@ const CATALOG_PRODUCTS = [
         category: "Paket Sachet & Hemat · Tanpa Ketik Manual",
         name: "Paket Sachet & Hemat (Web + Telegram + Foto Struk)",
         subtitle: "Cocok untuk coba dulu atau dipakai sendiri lewat Web & Telegram. Cukup foto struk belanja yang lecek atau ketik 1 kalimat di chat, langsung tercatat otomatis dalam 5 detik.",
-        originalPriceDisplay: "Rp 15.000",
-        discountBadge: "HEMAT HINGGA 51%",
-        priceDisplay: "Mulai Rp 9.000",
-        priceNumeric: 9000,
-        billingNote: "Pilihan: Sachet 7 Hari Rp 9.000 (Normal Rp 15.000) atau Hemat 30 Hari Rp 19.000 (Normal Rp 39.000)",
-        deliveryMethod: "Diaktifkan lewat admin / @KelolaKeluargaBot setelah pesanan tercatat (payment gateway dinonaktifkan sementara).",
+        priceDisplay: `Mulai ${formatIdr(PAID_PLAN_CATALOG["ast-sachet"].amountIdr)}`,
+        priceNumeric: PAID_PLAN_CATALOG["ast-sachet"].amountIdr,
+        billingNote: `Pilihan: Sachet 7 hari ${formatIdr(PAID_PLAN_CATALOG["ast-sachet"].amountIdr)} atau Hemat 30 hari ${formatIdr(PAID_PLAN_CATALOG["ast-hemat"].amountIdr)}`,
+        deliveryMethod: "Bayar melalui QRIS, lalu admin mencocokkan pembayaran dengan mutasi. Paket aktif setelah disetujui.",
         subOptions: [
-            { id: "ast-sachet", label: "Paket Sachet Coba Dulu (Aktif 7 Hari · Web, Telegram & Foto Struk)", originalPriceDisplay: "Rp 15.000", discountBadge: "Hemat 40%", priceDisplay: "Rp 9.000", priceNumeric: 9000 },
-            { id: "ast-hemat", label: "Paket Hemat Bulanan (Aktif 30 Hari · Web, Telegram & Foto Struk)", originalPriceDisplay: "Rp 39.000", discountBadge: "Hemat 51%", priceDisplay: "Rp 19.000", priceNumeric: 19000 },
+            paidPlanOption("ast-sachet", "Paket Sachet Coba Dulu (7 hari · Web, Telegram & Foto Struk)"),
+            paidPlanOption("ast-hemat", "Paket Hemat Bulanan (30 hari · Web, Telegram & Foto Struk)"),
         ],
         features: [
             "Beres dalam 5 detik: cukup kirim foto struk Alfamart/Indomaret/Superindo, daftar barang & diskon langsung tercatat otomatis.",
             "Tanya-jawab asisten keuangan 24 jam lewat chat Web dan Telegram pribadi tanpa perlu daftar API Key teknis.",
             "Otomatis memperbarui sisa anggaran bulanan, stok kulkas, dan perbandingan harga barang antar toko.",
-            "Fleksibel: bisa mulai dari Paket Sachet 7 hari (Rp 9.000) sebelum lanjut ke bulanan (Rp 19.000).",
+            `Fleksibel: mulai dari Paket Sachet 7 hari (${formatIdr(PAID_PLAN_CATALOG["ast-sachet"].amountIdr)}) atau pilih Paket Hemat 30 hari (${formatIdr(PAID_PLAN_CATALOG["ast-hemat"].amountIdr)}).`,
         ],
-        ctaLabel: "Pilih Paket Sachet / Hemat (Mulai Rp 9.000)",
+        ctaLabel: `Pilih Paket Sachet / Hemat (Mulai ${formatIdr(PAID_PLAN_CATALOG["ast-sachet"].amountIdr)})`,
     },
     {
         id: "asisten-wa",
@@ -208,14 +215,12 @@ const CATALOG_PRODUCTS = [
         category: "Paling Laris · Rekomendasi Pasangan",
         name: "Paket Lengkap Keluarga (Grup WhatsApp Suami-Istri + Telegram + Foto Struk)",
         subtitle: "Tidak perlu memaksa pasangan buka aplikasi baru. Cukup masukkan asisten ke 1 Grup WhatsApp berdua suami-istri, kirim foto struk atau ketik pengeluaran, beres tercatat bersama.",
-        originalPriceDisplay: "Rp 59.000",
-        discountBadge: "PROMO PASANGAN · HEMAT 50%",
-        priceDisplay: "Rp 29.000 / 30 hari",
-        priceNumeric: 29000,
-        billingNote: "~Rp 900/hari untuk berdua suami-istri (Harga Normal Rp 59.000/bulan)",
-        deliveryMethod: "Jalur koneksi asisten Grup WhatsApp & Telegram keluarga diaktifkan lewat admin / @KelolaKeluargaBot (payment gateway dinonaktifkan sementara).",
+        priceDisplay: `${formatIdr(PAID_PLAN_CATALOG["ast-keluarga"].amountIdr)} / 30 hari`,
+        priceNumeric: PAID_PLAN_CATALOG["ast-keluarga"].amountIdr,
+        billingNote: "Paket 30 hari. Setelah verifikasi pembayaran, admin membantu koordinasi koneksi grup WhatsApp.",
+        deliveryMethod: "Bayar melalui QRIS, lalu admin mencocokkan pembayaran dengan mutasi. Paket aktif setelah disetujui; grup WhatsApp dibuat dan dikoordinasikan admin setelah verifikasi.",
         subOptions: [
-            { id: "ast-keluarga", label: "Paket Lengkap Keluarga (Aktif 30 Hari · Masuk Grup WhatsApp Suami-Istri + Telegram + Foto Struk)", originalPriceDisplay: "Rp 59.000", discountBadge: "Hemat 50%", priceDisplay: "Rp 29.000", priceNumeric: 29000 },
+            paidPlanOption("ast-keluarga", "Paket Lengkap Keluarga (30 hari · Grup WhatsApp Suami-Istri + Telegram + Foto Struk)"),
         ],
         features: [
             "Bisa dimasukkan ke 1 Grup WhatsApp berdua pasangan (suami-istri) + akses penuh di Telegram & Web.",
@@ -223,7 +228,7 @@ const CATALOG_PRODUCTS = [
             "Sudah termasuk kuota pembacaan foto struk dan tanya-jawab asisten keuangan 24 jam tanpa perlu daftar API Key sendiri.",
             "Jalur koneksi khusus yang aman dan privat untuk grup keluarga Anda (aktif lewat konfirmasi admin / @KelolaKeluargaBot).",
         ],
-        ctaLabel: "Pilih Paket Lengkap Keluarga (Rp 29.000)",
+        ctaLabel: `Pilih Paket Lengkap Keluarga (${formatIdr(PAID_PLAN_CATALOG["ast-keluarga"].amountIdr)})`,
         featured: true,
     },
     {
@@ -274,15 +279,15 @@ const CATALOG_PRODUCTS = [
 const FAQ_ITEMS = [
     {
         q: "Apakah saya harus mengerti coding atau punya latar belakang IT untuk memakai sistem ini?",
-        a: "Sama sekali tidak perlu. Untuk pencatatan manual di Web dan HP (termasuk Rekening Bersama vs Privat, Adu Harga Minimarket per 100ml/100g, Stok Kulkas, dan Export Excel), Anda bisa langsung memakainya Gratis Selamanya (Rp 0) di kelola.keluargaberkembang.com. Jika malas ketik manual, cukup aktifkan Paket Sachet Asisten AI mulai Rp 9.000 (7 hari) atau Paket Lengkap Grup WhatsApp Suami-Istri Rp 29.000/bulan.",
+        a: `Sama sekali tidak perlu. Untuk pencatatan manual di Web dan HP (termasuk Rekening Bersama vs Privat, Adu Harga Minimarket per 100ml/100g, Stok Kulkas, dan Export Excel), Anda bisa langsung memakainya Gratis Selamanya (Rp 0) di kelola.keluargaberkembang.com. Paket Asisten AI yang tersedia: Sachet ${formatIdr(PAID_PLAN_CATALOG["ast-sachet"].amountIdr)} / 7 hari, Hemat ${formatIdr(PAID_PLAN_CATALOG["ast-hemat"].amountIdr)} / 30 hari, dan Lengkap Keluarga ${formatIdr(PAID_PLAN_CATALOG["ast-keluarga"].amountIdr)} / 30 hari.`,
     },
     {
-        q: "Apa bedanya versi Web Gratis Rp 0, Paket Sachet/Hemat (Rp 9.000 / Rp 19.000), dan Paket Lengkap Keluarga (Rp 29.000)?",
-        a: "Versi Web Gratis Rp 0 sudah mencakup seluruh fitur pencatatan manual, pisah rekening Bersama dan Privat, kalkulator harga per 100ml/100g, stok kulkas, serta unduh laporan Excel (.xlsx) tanpa iklan. Paket Sachet (Rp 9.000 / 7 hari) dan Paket Hemat (Rp 19.000 / 30 hari) menambahkan asisten AI di Web & Telegram serta scan foto struk otomatis 5 detik. Paket Lengkap Keluarga (Rp 29.000 / 30 hari) memungkinkan asisten dimasukkan langsung ke 1 Grup WhatsApp berdua suami-istri.",
+        q: `Apa bedanya versi Web Gratis Rp 0, Paket Sachet (${formatIdr(PAID_PLAN_CATALOG["ast-sachet"].amountIdr)}), Hemat (${formatIdr(PAID_PLAN_CATALOG["ast-hemat"].amountIdr)}), dan Lengkap Keluarga (${formatIdr(PAID_PLAN_CATALOG["ast-keluarga"].amountIdr)})?`,
+        a: `Versi Web Gratis Rp 0 mencakup fitur pencatatan manual. Paket Sachet (${formatIdr(PAID_PLAN_CATALOG["ast-sachet"].amountIdr)} / 7 hari) dan Hemat (${formatIdr(PAID_PLAN_CATALOG["ast-hemat"].amountIdr)} / 30 hari) menambahkan asisten AI di Web & Telegram serta scan foto struk. Paket Lengkap Keluarga (${formatIdr(PAID_PLAN_CATALOG["ast-keluarga"].amountIdr)} / 30 hari) mencakup koordinasi koneksi asisten ke grup WhatsApp keluarga setelah pembayaran diverifikasi.`,
     },
     {
         q: "Apakah ada biaya bulanan setelah membeli Ebook Rp 99.000? Bagaimana rincian jujurnya?",
-        a: "Pembelian Ebook + Full Source Code Rp 99.000 adalah sekali bayar untuk hak milik selamanya. Jika Anda ingin menyalakan asisten bot 24 jam secara mandiri, Anda bebas memilih 1 dari 3 jalur: (1) Jalur Cloud Free Tier Rp 0/bulan jika memiliki kartu debit/kredit berlogo Visa/Mastercard untuk verifikasi akun cloud; (2) Jalur VPS lokal Indonesia sekitar Rp 25.000/bulan via QRIS tanpa kartu kredit; atau (3) Jalur Terima Beres di @KelolaKeluargaBot mulai Rp 9.000 (Paket Sachet) hingga Rp 29.000/bulan (Paket Lengkap Grup WhatsApp).",
+        a: `Pembelian Ebook + Full Source Code Rp 99.000 adalah sekali bayar untuk hak milik selamanya. Jika Anda ingin menyalakan asisten bot 24 jam secara mandiri, Anda bebas memilih 1 dari 3 jalur: (1) Jalur Cloud Free Tier Rp 0/bulan jika memiliki kartu debit/kredit berlogo Visa/Mastercard untuk verifikasi akun cloud; (2) Jalur VPS lokal Indonesia sekitar Rp 25.000/bulan via QRIS tanpa kartu kredit; atau (3) Paket Asisten AI Kelola: Sachet ${formatIdr(PAID_PLAN_CATALOG["ast-sachet"].amountIdr)}, Hemat ${formatIdr(PAID_PLAN_CATALOG["ast-hemat"].amountIdr)}, atau Lengkap Keluarga ${formatIdr(PAID_PLAN_CATALOG["ast-keluarga"].amountIdr)} sesuai durasi paket.`,
         hidden: true,
     },
     {
@@ -295,7 +300,7 @@ const FAQ_ITEMS = [
     },
     {
         q: "Bagaimana cara aktivasi paket Asisten AI saat ini?",
-        a: "Aplikasi web Keluarga Berkembang bisa langsung dipakai Gratis Rp 0 selamanya di kelola.keluargaberkembang.com. Untuk paket Asisten AI & bot WhatsApp/Telegram, payment gateway otomatis sedang dinonaktifkan sementara — Anda cukup buat pesanan di halaman ini lalu lanjutkan konfirmasi ke @KelolaKeluargaBot atau tunggu aktivasi manual dari admin.",
+        a: "Aplikasi web Keluarga Berkembang bisa langsung dipakai Gratis Rp 0 di kelola.keluargaberkembang.com. Untuk paket Asisten AI, buat invoice QRIS di halaman ini, bayar sesuai nominal, lalu tekan Saya sudah bayar. Admin memeriksa mutasi dan mengaktifkan paket setelah pembayaran disetujui; grup WhatsApp untuk Paket Lengkap dibuat dan dikoordinasikan admin setelah verifikasi.",
     },
 ];
 
@@ -336,10 +341,34 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
     const [orderChecking, setOrderChecking] = useState(false);
     const [orderInvoice, setOrderInvoice] = useState(null);
 
-    const checkOrderPaymentStatus = async (invId) => {
+    const checkOrderPaymentStatus = useCallback(async (invId) => {
         if (!invId) return;
         setOrderChecking(true);
         try {
+            if (invId.startsWith("INV-KB-QRIS-")) {
+                const resp = await fetch(`${API_BASE_URL}/v1/orders/${encodeURIComponent(invId)}`);
+                const order = await resp.json().catch(() => ({}));
+                if (!resp.ok) throw new Error(order?.error?.message || "Invoice tidak ditemukan.");
+                const plan = PAID_PLAN_CATALOG[order.plan_code];
+                setOrderInvoice((prev) => ({
+                    ...(prev || {}),
+                    invoiceId: order.invoice_id,
+                    planCode: order.plan_code,
+                    itemName: order.plan_name,
+                    priceDisplay: formatIdr(order.amount_idr),
+                    paymentMethod: "QRIS ShopeePay",
+                    qrisAsset: order.qris_asset,
+                    status: order.status,
+                    reviewerNote: order.reviewer_note || "",
+                    activeUntil: order.active_until || "",
+                    isManualQris: true,
+                    deliveryMethod: plan?.includesWhatsAppGroup
+                        ? "Paket aktif setelah admin menyetujui pembayaran. Grup WhatsApp dibuat dan dikoordinasikan admin setelah verifikasi."
+                        : "Paket aktif setelah admin menyetujui pembayaran.",
+                    createdAt: prev?.createdAt || order.created_at || "",
+                }));
+                return;
+            }
             const resp = await fetch(`https://api.keluargaberkembang.com/v1/orders/${encodeURIComponent(invId)}/check`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -378,6 +407,24 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
         } finally {
             setOrderChecking(false);
         }
+    }, [showToast]);
+
+    const markOrderPaid = async () => {
+        if (!orderInvoice?.invoiceId || !orderInvoice.isManualQris) return;
+        setOrderChecking(true);
+        try {
+            const resp = await fetch(`${API_BASE_URL}/v1/orders/${encodeURIComponent(orderInvoice.invoiceId)}/paid`, {
+                method: "POST",
+            });
+            const order = await resp.json().catch(() => ({}));
+            if (!resp.ok) throw new Error(order?.error?.message || "Gagal mengirim konfirmasi pembayaran.");
+            setOrderInvoice((prev) => ({ ...prev, status: order.status, reviewerNote: order.reviewer_note || "" }));
+            if (showToast) showToast("Konfirmasi terkirim. Status pesanan menunggu verifikasi admin.", "success");
+        } catch (err) {
+            if (showToast) showToast(err.message || "Gagal mengirim konfirmasi pembayaran.", "error");
+        } finally {
+            setOrderChecking(false);
+        }
     };
 
     // Check URL query params (?auth=login, ?auth=signup, or ?order=INV-KB-...)
@@ -397,11 +444,24 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                 buyerEmail: "-",
                 paymentMethod: "Aktivasi Admin",
                 deliveryMethod: "Aktif di Web Keuangan & Telegram @KelolaKeluargaBot",
+                isManualQris: orderParam.startsWith("INV-KB-QRIS-"),
                 createdAt: new Date().toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }),
             });
             checkOrderPaymentStatus(orderParam);
+        } else {
+            const planParam = params.get("plan");
+            if (planParam) {
+                const product = CATALOG_PRODUCTS.find((item) => item.subOptions?.some((option) => option.id === planParam));
+                const selectedOption = product?.subOptions?.find((option) => option.id === planParam);
+                if (product && selectedOption) {
+                    setSelectedProduct(product);
+                    setSelectedSubOption(selectedOption);
+                    setOrderErrors({});
+                    setOrderInvoice(null);
+                }
+            }
         }
-    }, []);
+    }, [checkOrderPaymentStatus]);
 
     // Close lightbox on Escape
     useEffect(() => {
@@ -415,6 +475,8 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
 
     const currentScenario = SCENARIOS[activeScenarioIdx] || SCENARIOS[0];
     const currentShot = currentScenario.screenshots[activeShotIdx] || currentScenario.screenshots[0];
+    const selectedPlanCode = selectedSubOption?.id || selectedProduct?.id;
+    const selectedPaidPlan = PAID_PLAN_CATALOG[selectedPlanCode] || null;
 
     // Default: tampilkan 3 kartu SaaS; tambahkan ?catalog=all untuk menampilkan Ebook & VIP yang di-hide
     const showAllCatalog =
@@ -467,6 +529,51 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
 
         setOrderSubmitting(true);
         const planCode = selectedSubOption ? selectedSubOption.id : selectedProduct.id;
+        const activeItemName = selectedSubOption
+            ? `${selectedProduct.name} (${selectedSubOption.label})`
+            : selectedProduct.name;
+        if (PAID_PLAN_CATALOG[planCode]) {
+            try {
+                const resp = await fetch(`${API_BASE_URL}/v1/orders`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        plan_code: planCode,
+                        buyer_name: orderForm.buyerName.trim(),
+                        buyer_email: orderForm.buyerEmail.trim().toLowerCase(),
+                        buyer_contact: orderForm.buyerContact.trim(),
+                    }),
+                });
+                const payload = await resp.json().catch(() => ({}));
+                if (!resp.ok) throw new Error(payload?.error?.message || "Invoice QRIS gagal dibuat.");
+                const order = payload.order || payload;
+                const paidPlan = PAID_PLAN_CATALOG[order.plan_code];
+                setOrderInvoice({
+                    invoiceId: order.invoice_id,
+                    planCode: order.plan_code,
+                    itemName: order.plan_name,
+                    code: selectedProduct.code,
+                    priceDisplay: formatIdr(order.amount_idr),
+                    buyerName: orderForm.buyerName.trim(),
+                    buyerEmail: orderForm.buyerEmail.trim().toLowerCase(),
+                    buyerContact: orderForm.buyerContact.trim(),
+                    paymentMethod: "QRIS ShopeePay",
+                    qrisAsset: order.qris_asset,
+                    status: order.status,
+                    isManualQris: true,
+                    deliveryMethod: paidPlan?.includesWhatsAppGroup
+                        ? "Paket aktif setelah admin menyetujui pembayaran. Grup WhatsApp dibuat dan dikoordinasikan admin setelah verifikasi."
+                        : "Paket aktif setelah admin menyetujui pembayaran.",
+                    createdAt: order.created_at || new Date().toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }),
+                });
+                if (showToast) showToast(`Invoice ${order.invoice_id} dibuat. Scan QRIS sesuai nominal.`, "success");
+            } catch (err) {
+                if (showToast) showToast(err.message || "Invoice QRIS gagal dibuat.", "error");
+            } finally {
+                setOrderSubmitting(false);
+            }
+            return;
+        }
         const tagMap = {
             "ast-sachet": "SACHET",
             "ast-hemat": "HEMAT",
@@ -478,10 +585,6 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
         const ym = `${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, "0")}`;
         let invoiceId = `INV-KB-${invTag}-${ym}-${String(Math.floor(1000 + Math.random() * 9000))}`;
         const activePrice = selectedSubOption ? selectedSubOption.priceDisplay : selectedProduct.priceDisplay;
-        const activeItemName = selectedSubOption
-            ? `${selectedProduct.name} (${selectedSubOption.label})`
-            : selectedProduct.name;
-
         let paymentUrl = "";
         let gatewayReference = "";
         try {
@@ -1076,7 +1179,7 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                     <div style={{ display: "flex", alignItems: "flex-start", gap: 10, fontSize: 14 }}>
                                         <span style={{ color: "#2E3D30", fontWeight: 700 }}>03.</span>
                                         <span>
-                                            <strong>Fleksibel Cara Pakainya:</strong> Pakai gratis selamanya di Web App (<span className="kb-mono" style={{ fontWeight: 700, color: "#2E3D30" }}>Rp 0</span>), aktifkan Asisten Grup WA & Foto Struk mulai <span className="kb-mono" style={{ fontWeight: 700, color: "#2E3D30" }}>Rp 9.000</span>, atau miliki Ebook + Source Code <span className="kb-mono" style={{ fontWeight: 700, color: "#9E472D" }}>Rp 99.000</span>.
+                                            <strong>Fleksibel Cara Pakainya:</strong> Pakai gratis selamanya di Web App (<span className="kb-mono" style={{ fontWeight: 700, color: "#2E3D30" }}>Rp 0</span>), pilih Asisten AI mulai <span className="kb-mono" style={{ fontWeight: 700, color: "#2E3D30" }}>{formatIdr(PAID_PLAN_CATALOG["ast-sachet"].amountIdr)}</span>, atau miliki Ebook + Source Code <span className="kb-mono" style={{ fontWeight: 700, color: "#9E472D" }}>Rp 99.000</span>.
                                         </span>
                                     </div>
                                 </div>
@@ -1683,7 +1786,7 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                     Pilih cara memulai yang paling pas untuk rumah tangga Anda
                                 </h2>
                                 <p style={{ fontSize: 16, color: "#4A584D", margin: 0 }}>
-                                    Seluruh harga tertera secara transparan dalam mata uang Rupiah (<span className="kb-mono">Rp</span>). Tidak ada biaya tersembunyi, dan produk digital dikirim secara otomatis begitu pembayaran terverifikasi.
+                                    Pilih paket, bayar QRIS, lalu admin mencocokkan pembayaran dengan mutasi sebelum mengaktifkan paket.
                                 </p>
                             </div>
 
@@ -1695,11 +1798,25 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                 padding: "10px 18px",
                                 borderRadius: 14,
                             }}>
-                                ✎ Web Gratis Rp 0 · Paket Asisten AI diaktifkan lewat admin / Telegram
+                                ✎ Harga final · QRIS sesuai paket yang dipilih
                             </div>
                         </div>
 
-                        {/* 3 Kartu SaaS Berjenjang (Mandiri Rp 0 · Sachet/Hemat Mulai Rp 9.000 · Lengkap Grup WA Rp 29.000) */}
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12, marginBottom: 24 }}>
+                            {[
+                                ["1", "Daftar atau masuk", "Gunakan email akun Kelola yang akan menerima paket."],
+                                ["2", "Pilih paket dan bayar", "Scan QRIS sesuai nominal paket yang tampil."],
+                                ["3", "Tandai sudah bayar", "Admin mencocokkan mutasi. Paket aktif setelah disetujui; grup WA dikoordinasikan setelah verifikasi."],
+                            ].map(([step, title, description]) => (
+                                <div key={step} style={{ background: "#FFFDF9", border: "1px solid #D5CCB8", borderRadius: 14, padding: 16 }}>
+                                    <div style={{ color: "#9E472D", fontSize: 12, fontWeight: 800, marginBottom: 6 }}>LANGKAH {step}</div>
+                                    <strong style={{ display: "block", marginBottom: 4 }}>{title}</strong>
+                                    <span style={{ color: "#4A584D", fontSize: 12.5, lineHeight: 1.5 }}>{description}</span>
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* Existing free, assistant, and WhatsApp plan options. */}
                         <div className="kb-catalog-saas-grid">
                             {saasProducts.map((prod) => (
                                 <div
@@ -1980,7 +2097,7 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                         Alur Aktivasi & Akses Layanan Keluarga Berkembang
                                     </h3>
                                     <p style={{ fontSize: 14, color: "#4A584D", margin: 0 }}>
-                                        Aplikasi Web Gratis Rp 0 langsung aktif saat daftar. Untuk paket Asisten AI &amp; bot keluarga, aktivasi sementara diproses lewat admin / @KelolaKeluargaBot.
+                                        Aplikasi Web Gratis Rp 0 dapat langsung dipakai. Paket Asisten AI dibayar lewat QRIS, lalu admin memeriksa mutasi sebelum mengaktifkannya.
                                     </p>
                                 </div>
                                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -1988,7 +2105,7 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                         WEB GRATIS Rp 0
                                     </span>
                                     <span className="kb-mono" style={{ padding: "6px 12px", borderRadius: 8, background: "#F7F3EB", border: "1px solid #D5CCB8", color: "#1F2922", fontSize: 12, fontWeight: 700 }}>
-                                        AKTIVASI ADMIN
+                                        QRIS · VERIFIKASI ADMIN
                                     </span>
                                 </div>
                             </div>
@@ -1997,23 +2114,18 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                 {[
                                     {
                                         step: "TAHAP 01",
-                                        title: "Pilih Paket & Isi Identitas",
-                                        desc: "Pilih paket layanan di katalog atas, lalu masukkan alamat Email dan nomor WhatsApp atau username Telegram penerima.",
+                                        title: "Daftar atau masuk, lalu pilih paket",
+                                        desc: "Gunakan email yang sama dengan akun Kelola. Pilih paket di katalog dan buat invoice; nominal ditetapkan oleh server.",
                                     },
                                     {
                                         step: "TAHAP 02",
-                                        title: "Konfirmasi ke @KelolaKeluargaBot",
-                                        desc: "Pesanan dicatat ke antrean sistem (payment gateway dinonaktifkan sementara) dan diteruskan ke admin / @KelolaKeluargaBot.",
+                                        title: "Bayar QRIS dan konfirmasi",
+                                        desc: "Scan QRIS sesuai nominal invoice, pastikan penerima Aulia, selesaikan pembayaran, lalu tekan Saya sudah bayar.",
                                     },
                                     {
                                         step: "TAHAP 03",
-                                        title: "Aktivasi oleh Admin",
-                                        desc: "Setelah disetujui admin, kode kuota AI dan jalur koneksi Asisten AI Keluarga langsung aktif di Web & Telegram.",
-                                    },
-                                    {
-                                        step: "TAHAP 04",
-                                        title: "Siap Dipakai Berdua Pasangan",
-                                        desc: "Suami & istri langsung bisa kirim foto struk atau catat transaksi dari Web, Telegram, atau Grup WhatsApp.",
+                                        title: "Admin verifikasi dan aktifkan",
+                                        desc: "Status menunggu verifikasi terlihat di invoice dan menu Paket & Langganan. Paket aktif setelah disetujui; admin membuat dan mengoordinasikan grup WhatsApp untuk paket Keluarga. Waktu mengikuti verifikasi dan koordinasi.",
                                     },
                                 ].map((item) => (
                                     <div
@@ -2268,9 +2380,9 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                                 </div>
                                             </div>
                                             <div>
-                                                <strong style={{ color: "#1F2922" }}>3. Jalur Terima Beres via @KelolaKeluargaBot (<span className="kb-mono">Mulai Rp 9.000</span>):</strong>
+                                                <strong style={{ color: "#1F2922" }}>3. Paket Asisten AI Kelola (<span className="kb-mono">Mulai {formatIdr(PAID_PLAN_CATALOG["ast-sachet"].amountIdr)}</span>):</strong>
                                                 <div style={{ color: "#4A584D", marginTop: 2 }}>
-                                                    Tanpa urus teknis sama sekali: Paket Sachet Rp 9.000 (7 hari), Paket Hemat Rp 19.000 (30 hari), atau Paket Lengkap Grup WA Suami-Istri Rp 29.000/bulan.
+                                                    Tanpa urus teknis: Sachet {formatIdr(PAID_PLAN_CATALOG["ast-sachet"].amountIdr)} (7 hari), Hemat {formatIdr(PAID_PLAN_CATALOG["ast-hemat"].amountIdr)} (30 hari), atau Lengkap Keluarga {formatIdr(PAID_PLAN_CATALOG["ast-keluarga"].amountIdr)} (30 hari). Pembayaran QRIS diverifikasi admin sebelum paket aktif.
                                                 </div>
                                             </div>
                                         </div>
@@ -2283,13 +2395,13 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                                 </div>
                                             </div>
                                             <div style={{ paddingBottom: 10, borderBottom: "1px solid #E5DEC9" }}>
-                                                <strong style={{ color: "#1F2922" }}>2. Paket Sachet & Hemat (<span className="kb-mono">Rp 9.000 / 7 hari · Rp 19.000 / 30 hari</span>):</strong>
+                                                <strong style={{ color: "#1F2922" }}>2. Paket Sachet & Hemat (<span className="kb-mono">{formatIdr(PAID_PLAN_CATALOG["ast-sachet"].amountIdr)} / 7 hari · {formatIdr(PAID_PLAN_CATALOG["ast-hemat"].amountIdr)} / 30 hari</span>):</strong>
                                                 <div style={{ color: "#4A584D", marginTop: 2 }}>
                                                     Malas ketik manual? Kirim foto struk belanja atau chat via Web & Telegram, langsung tercatat otomatis dalam 5 detik.
                                                 </div>
                                             </div>
                                             <div>
-                                                <strong style={{ color: "#1F2922" }}>3. Paket Lengkap Grup WhatsApp (<span className="kb-mono">Rp 29.000 / 30 hari</span>):</strong>
+                                                <strong style={{ color: "#1F2922" }}>3. Paket Lengkap Grup WhatsApp (<span className="kb-mono">{formatIdr(PAID_PLAN_CATALOG["ast-keluarga"].amountIdr)} / 30 hari</span>):</strong>
                                                 <div style={{ color: "#4A584D", marginTop: 2 }}>
                                                     Paling praktis untuk suami-istri (~Rp 900/hari berdua): asisten AI masuk ke Grup WhatsApp keluarga + Telegram + Scan Struk Otomatis.
                                                 </div>
@@ -2425,12 +2537,12 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                 </li>
                                 <li>
                                     <a href="#paket" style={{ color: "#4A584D", textDecoration: "none", fontWeight: 600 }}>
-                                        Paket Sachet & Hemat AI (Mulai Rp 9.000)
+                                        Paket Sachet & Hemat AI (Mulai {formatIdr(PAID_PLAN_CATALOG["ast-sachet"].amountIdr)})
                                     </a>
                                 </li>
                                 <li>
                                     <a href="#paket" style={{ color: "#4A584D", textDecoration: "none", fontWeight: 600 }}>
-                                        Paket Lengkap Grup WA Suami-Istri (Rp 29.000)
+                                        Paket Lengkap Grup WA Suami-Istri ({formatIdr(PAID_PLAN_CATALOG["ast-keluarga"].amountIdr)})
                                     </a>
                                 </li>
                                 {showAllCatalog && (
@@ -2799,7 +2911,7 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                 {/* Buyer Email */}
                                 <div style={{ marginBottom: 14 }}>
                                     <label htmlFor="order-email" style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#4A584D", textTransform: "uppercase", marginBottom: 6 }}>
-                                        Alamat Email Pengiriman Produk Digital
+                                        Email akun Kelola yang akan menerima paket
                                     </label>
                                     <input
                                         id="order-email"
@@ -2854,8 +2966,23 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                     )}
                                 </div>
 
-                                {/* Jalur Aktivasi (Payment Gateway Dinonaktifkan Sementara) */}
-                                <div style={{
+                                {selectedPaidPlan ? (
+                                    <div style={{
+                                        background: "#F7F3EB",
+                                        border: "1px solid #E5DEC9",
+                                        borderRadius: 12,
+                                        padding: "12px 14px",
+                                        fontSize: 12,
+                                        color: "#4A584D",
+                                        marginBottom: 18,
+                                    }}>
+                                        <div style={{ fontWeight: 700, color: "#1F2922", marginBottom: 4 }}>Pembayaran QRIS ShopeePay</div>
+                                        Nominal invoice berasal dari katalog server. Gunakan email yang sama dengan akun Kelola; admin akan mencocokkan mutasi sebelum aktivasi. Untuk paket Keluarga, grup WhatsApp dikoordinasikan admin setelah verifikasi. Baca juga{" "}
+                                        <a href="/tos" onClick={(e) => { closeOrderModal(); handleLegalLink(e, "/tos"); }} style={{ color: "#3F5142", fontWeight: 700 }}>Syarat Layanan</a>{" "}
+                                        dan{" "}
+                                        <a href="/refund" onClick={(e) => { closeOrderModal(); handleLegalLink(e, "/refund"); }} style={{ color: "#3F5142", fontWeight: 700 }}>Kebijakan Pengembalian Dana</a>.
+                                    </div>
+                                ) : <div style={{
                                     background: "#F7F3EB",
                                     border: "1px solid #E5DEC9",
                                     borderRadius: 12,
@@ -2871,7 +2998,7 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                     <a href="/tos" onClick={(e) => { closeOrderModal(); handleLegalLink(e, "/tos"); }} style={{ color: "#3F5142", fontWeight: 700 }}>Syarat Layanan</a>{" "}
                                     dan{" "}
                                     <a href="/refund" onClick={(e) => { closeOrderModal(); handleLegalLink(e, "/refund"); }} style={{ color: "#3F5142", fontWeight: 700 }}>Kebijakan Pengembalian Dana</a>.
-                                </div>
+                                </div>}
 
                                 <button
                                     type="submit"
@@ -2879,7 +3006,7 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                     className="kb-btn-primary"
                                     style={{ width: "100%", fontSize: 15 }}
                                 >
-                                    {orderSubmitting ? "Mencatat Permintaan..." : "Kirim Permintaan Aktivasi →"}
+                                    {orderSubmitting ? "Membuat Invoice..." : selectedPaidPlan ? "Buat Invoice QRIS →" : "Kirim Permintaan Aktivasi →"}
                                 </button>
                             </form>
                         ) : (
@@ -2943,7 +3070,42 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                     <strong>Info Aktivasi:</strong> {orderInvoice.deliveryMethod}
                                 </div>
 
-                                <div style={{ display: "grid", gap: 10 }}>
+                                {orderInvoice.isManualQris && (
+                                    <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
+                                        <div style={{ background: "#FFFDF9", border: "1px solid #D5CCB8", borderRadius: 14, padding: 14, textAlign: "center" }}>
+                                            <div style={{ fontSize: 13, fontWeight: 700, color: "#2E3D30", marginBottom: 10 }}>Scan QRIS ShopeePay — penerima Aulia</div>
+                                            <img src={orderInvoice.qrisAsset} alt={`QRIS ${orderInvoice.priceDisplay}`} style={{ width: "min(100%, 320px)", height: "auto", borderRadius: 8 }} />
+                                            <div className="kb-mono" style={{ color: "#9E472D", fontSize: 21, fontWeight: 800, marginTop: 8 }}>{orderInvoice.priceDisplay}</div>
+                                        </div>
+                                        <div style={{ background: "#F7F3EB", borderRadius: 12, padding: 14, color: "#4A584D", fontSize: 13, lineHeight: 1.6 }}>
+                                            <strong style={{ color: "#1F2922" }}>Cara bayar</strong>
+                                            <ol style={{ margin: "6px 0 0", paddingLeft: 20 }}>
+                                                <li>Buka ShopeePay dan pilih Scan.</li>
+                                                <li>Scan QRIS di atas, lalu pastikan nama penerima Aulia dan nominalnya tepat {orderInvoice.priceDisplay}.</li>
+                                                <li>Selesaikan pembayaran, kembali ke halaman ini, lalu tekan tombol konfirmasi.</li>
+                                            </ol>
+                                        </div>
+                                        <div role="status" aria-live="polite" style={{ background: "#E6EFE8", borderRadius: 10, padding: 12, color: "#2E3D30", fontSize: 13 }}>
+                                            <strong>Status pesanan:</strong>{" "}
+                                            {orderInvoice.status === "menunggu_pembayaran" ? "Menunggu pembayaran" :
+                                                orderInvoice.status === "menunggu_verifikasi" ? "Menunggu verifikasi admin" :
+                                                    orderInvoice.status === "disetujui" ? "Pembayaran disetujui · paket aktif" :
+                                                        orderInvoice.status === "ditolak" ? "Pembayaran belum dapat disetujui" : orderInvoice.status}
+                                            {orderInvoice.activeUntil && <div style={{ marginTop: 4 }}>Aktif sampai {new Date(orderInvoice.activeUntil).toLocaleDateString("id-ID", { dateStyle: "long" })}.</div>}
+                                            {orderInvoice.reviewerNote && <div style={{ marginTop: 4 }}>{orderInvoice.reviewerNote}</div>}
+                                        </div>
+                                        {orderInvoice.status === "menunggu_pembayaran" && (
+                                            <button type="button" onClick={markOrderPaid} disabled={orderChecking} className="kb-btn-primary" style={{ width: "100%", textAlign: "center" }}>
+                                                {orderChecking ? "Mengirim konfirmasi..." : "Saya sudah bayar — minta verifikasi"}
+                                            </button>
+                                        )}
+                                        <button type="button" onClick={() => checkOrderPaymentStatus(orderInvoice.invoiceId)} disabled={orderChecking} className="kb-btn-secondary" style={{ width: "100%", textAlign: "center" }}>
+                                            {orderChecking ? "Memeriksa status..." : "Cek status pesanan"}
+                                        </button>
+                                    </div>
+                                )}
+
+                                {!orderInvoice.isManualQris && <div style={{ display: "grid", gap: 10 }}>
                                     {orderInvoice.oneClickWebUrl && (
                                         <a
                                             href={orderInvoice.oneClickWebUrl}
@@ -2987,7 +3149,7 @@ const LandingPage = ({ showToast, onNavigate, isRootDomain }) => {
                                     >
                                         Kirim Salinan Invoice via Email Resmi
                                     </a>
-                                </div>
+                                </div>}
                             </div>
                         )}
                     </div>
